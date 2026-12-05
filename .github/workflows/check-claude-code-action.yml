@@ -21,14 +21,14 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Find the pinned commit of Claude Code Action
-        id: pin
+        id: claude-code-action
         run: bash .github/workflow-scripts/check-claude-code-action/find-pinned-commit.sh
 
       - name: Checkout Claude Code Action
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: anthropics/claude-code-action
-          ref: ${{ steps.pin.outputs.commit }}
+          ref: ${{ steps.claude-code-action.outputs.commit }}
           path: claude-code-action
           persist-credentials: false
 
@@ -48,3 +48,15 @@ jobs:
 
       - name: Check Claude Code Action against the wrapper and the tool relay
         run: bun .github/workflow-scripts/check-claude-code-action/check-claude-code-action.js claude-code-action
+
+      - name: Find the pinned version of Claude Code
+        id: claude-code
+        run: bash .github/workflow-scripts/check-claude-code-action/find-pinned-claude-code-version.sh
+
+      - name: Install Claude Code
+        env:
+          CLAUDE_CODE_VERSION: ${{ steps.claude-code.outputs.version }}
+        run: curl --fail --silent --show-error --location https://claude.ai/install.sh | bash -s -- "$CLAUDE_CODE_VERSION"
+
+      - name: Check that Claude Code runs as root in bypass mode in a sandbox
+        run: bash .github/workflow-scripts/check-claude-code-action/check-claude-code-as-root-in-sandbox.sh "$HOME/.local/bin/claude"
