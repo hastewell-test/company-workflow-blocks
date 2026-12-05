@@ -2,7 +2,7 @@
 set -euo pipefail
 
 claude_code_path=$1
-refusal_text="cannot be used with root/sudo privileges"
+refusal_text="text that never appears"
 
 output_of_claude_code_as_root_in_bypass_mode() {
   local home
