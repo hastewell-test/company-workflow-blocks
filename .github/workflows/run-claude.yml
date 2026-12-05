@@ -78,7 +78,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@b7ba07dedebcd98d463f0339b0d776507e7bfa2b
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 
@@ -134,6 +134,6 @@ jobs:
 
       - name: Stop sandbox
         if: always() && steps.sandbox.outputs.container-id != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@b7ba07dedebcd98d463f0339b0d776507e7bfa2b
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
         with:
           container-id: ${{ steps.sandbox.outputs.container-id }}
