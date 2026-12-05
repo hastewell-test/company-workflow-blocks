@@ -51,7 +51,7 @@ runs:
         DEV_CONTAINERS_TOOL_PATH: ${{ inputs.dev-containers-tool-path }}
         START_DEV_CONTAINER_PATH: ${{ inputs.start-dev-container-path }}
         CLAUDE_CODE_FEATURE: >-
-          ghcr.io/hastewell-test/dev-container-features/claude-code:2.0.0@DIGEST_OF_CLAUDE_CODE_FEATURE
+          ghcr.io/hastewell-test/dev-container-features/claude-code:2.0.0@sha256:f39b64e556e8408244172cbfcb7bf504706e65bbec86b5e4e28270ee4591901e
         CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
         BUN_PATH: ${{ inputs.bun-path }}
       run: bash "$GITHUB_ACTION_PATH/setup-claude-code-in-dev-container.sh"
