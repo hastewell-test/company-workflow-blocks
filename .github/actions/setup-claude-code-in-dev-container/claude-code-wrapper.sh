@@ -4,6 +4,7 @@ set -euo pipefail
 wrapper_folder=$(dirname "$0")
 dev_containers_tool_path=$(< "$wrapper_folder/dev-containers-tool-path")
 start_dev_container_path=$(< "$wrapper_folder/start-dev-container-path")
+claude_code_feature=$(< "$wrapper_folder/claude-code-feature")
 claude_code_version=$(< "$wrapper_folder/claude-code-version")
 bun_path=$(< "$wrapper_folder/bun-path")
 tool_relay_path=$wrapper_folder/claude-code-action-tool-servers/claude-code-action-tool-relay.js
@@ -42,7 +43,7 @@ start_dev_container_or_read_it() {
     jq --null-input --compact-output --arg version "$claude_code_version" '{version: $version}'
   )
   dev_container=$(
-    "$start_dev_container_path" "$wrapper_folder/claude-code-feature" "$claude_code_feature_options" < /dev/null
+    "$start_dev_container_path" "$claude_code_feature" "$claude_code_feature_options" < /dev/null
   )
   container_id=$(jq --raw-output .containerId <<< "$dev_container")
   container_user=$(jq --raw-output .remoteUser <<< "$dev_container")

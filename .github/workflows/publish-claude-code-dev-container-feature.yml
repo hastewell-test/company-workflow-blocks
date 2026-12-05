@@ -1,0 +1,19 @@
+name: Publish Claude Code dev container feature
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Publish the feature
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/workflow-scripts/publish-claude-code-dev-container-feature/publish-feature.sh

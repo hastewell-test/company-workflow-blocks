@@ -28,11 +28,11 @@ outputs:
   start-dev-container-path:
     description: >-
       The path of a command that starts the dev container on its first call and outputs the started dev container as
-      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the folder of a dev container
-      feature to add and the options of that feature as JSON. The first call copies its working directory into the
-      sandbox with the copy-working-directory-into-sandbox command, giving the files to the Dev Containers tool's user,
-      and that working directory becomes the dev container's workspace. The sandbox's Docker pulls the image when it
-      lacks it.
+      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the reference of a published
+      dev container feature to add and the options of that feature as JSON. The first call copies its working directory
+      into the sandbox with the copy-working-directory-into-sandbox command, giving the files to the Dev Containers
+      tool's user, and that working directory becomes the dev container's workspace. The sandbox's Docker pulls the
+      image when it lacks it.
     value: ${{ steps.setup.outputs.start-dev-container-path }}
 
 runs:

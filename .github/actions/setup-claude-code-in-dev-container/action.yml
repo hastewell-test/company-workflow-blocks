@@ -16,9 +16,9 @@ inputs:
   start-dev-container-path:
     description: >-
       The path of a command that starts the dev container on its first call and outputs the started dev container as
-      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the folder of a dev container
-      feature to add and the options of that feature as JSON. The Claude Code wrapper calls it on each call, so the
-      working directory of the first call becomes the workspace.
+      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the reference of a published
+      dev container feature to add and the options of that feature as JSON. The Claude Code wrapper calls it on each
+      call, so the working directory of the first call becomes the workspace.
     required: true
   claude-code-version:
     description: >-
@@ -50,6 +50,8 @@ runs:
       env:
         DEV_CONTAINERS_TOOL_PATH: ${{ inputs.dev-containers-tool-path }}
         START_DEV_CONTAINER_PATH: ${{ inputs.start-dev-container-path }}
+        CLAUDE_CODE_FEATURE: >-
+          ghcr.io/hastewell-test/dev-container-features/claude-code:1.1.0@DIGEST_OF_CLAUDE_CODE_FEATURE
         CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
         BUN_PATH: ${{ inputs.bun-path }}
       run: bash "$GITHUB_ACTION_PATH/setup-claude-code-in-dev-container.sh"
