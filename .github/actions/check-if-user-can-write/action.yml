@@ -1,0 +1,39 @@
+name: Check if user can write
+description: >-
+  Checks whether a user has write access to a repository. Outputs the answer, and fails when the user has no write
+  access only if asked to. Fails when GitHub does not answer.
+
+inputs:
+  user:
+    description: The login of the user.
+    required: true
+  repository:
+    description: The repository to check, in the form owner/name. The default is the repository of the workflow run.
+    default: ${{ github.repository }}
+  token:
+    description: The token for the request to GitHub. The default is the token of the workflow run.
+    default: ${{ github.token }}
+  fail-when-user-cannot-write:
+    description: >-
+      Whether the action fails when the user has no write access, which is true or false. The default is false, so the
+      action only outputs the answer.
+    default: "false"
+
+outputs:
+  can-write:
+    description: >-
+      The result of the check, which is true or false. It is true when the user's permission on the repository is write
+      or admin.
+    value: ${{ steps.check.outputs.can-write }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        USER_LOGIN: ${{ inputs.user }}
+        REPOSITORY: ${{ inputs.repository }}
+        TOKEN: ${{ inputs.token }}
+        FAIL_WHEN_USER_CANNOT_WRITE: ${{ inputs.fail-when-user-cannot-write }}
+      run: bash "$GITHUB_ACTION_PATH/check-if-user-can-write.sh"

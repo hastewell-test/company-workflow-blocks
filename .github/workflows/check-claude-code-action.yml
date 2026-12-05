@@ -1,0 +1,50 @@
+name: Check Claude Code Action
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - .github/workflows/check-claude-code-action.yml
+      - .github/workflows/run-claude.yml
+      - .github/actions/setup-claude-code-in-dev-container/**
+      - .github/workflow-scripts/check-claude-code-action/**
+
+jobs:
+  check:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Find the pinned commit of Claude Code Action
+        id: pin
+        run: bash .github/workflow-scripts/check-claude-code-action/find-pinned-commit.sh
+
+      - name: Checkout Claude Code Action
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: anthropics/claude-code-action
+          ref: ${{ steps.pin.outputs.commit }}
+          path: claude-code-action
+          persist-credentials: false
+
+      - name: Find the Bun version of Claude Code Action
+        id: bun
+        run: bash .github/workflow-scripts/check-claude-code-action/find-bun-version.sh
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ steps.bun.outputs.version }}
+          no-cache: true
+
+      - name: Install the packages of Claude Code Action
+        working-directory: claude-code-action
+        run: bun install --production
+
+      - name: Check Claude Code Action against the wrapper and the tool relay
+        run: bun .github/workflow-scripts/check-claude-code-action/check-claude-code-action.js claude-code-action

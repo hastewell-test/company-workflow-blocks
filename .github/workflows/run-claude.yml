@@ -1,0 +1,139 @@
+name: Run Claude
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      write-access-check-runs-on:
+        type: string
+        default: ""
+      dev-container-image:
+        type: string
+        default: ""
+      keep-sandbox-images:
+        type: boolean
+        default: true
+      trigger-phrase:
+        type: string
+        default: "@claude"
+      plugin-marketplaces:
+        type: string
+        default: ""
+      plugins:
+        type: string
+        default: ""
+      claude-args:
+        type: string
+        default: ""
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+jobs:
+  check-actor-can-write:
+    if: inputs.write-access-check-runs-on != ''
+    runs-on: >-
+      ${{
+        (startsWith(inputs.write-access-check-runs-on, '{') || startsWith(inputs.write-access-check-runs-on, '[')) &&
+        fromJSON(inputs.write-access-check-runs-on) ||
+        inputs.write-access-check-runs-on
+      }}
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse actor that cannot write
+        uses: $/.github/actions/check-if-user-can-write
+        with:
+          user: ${{ github.actor }}
+          fail-when-user-cannot-write: true
+
+  claude:
+    needs: check-actor-can-write
+    if: |
+      !cancelled() && (
+        needs.check-actor-can-write.result == 'success' ||
+        needs.check-actor-can-write.result == 'skipped'
+      )
+    runs-on: >-
+      ${{
+        (startsWith(inputs.runs-on, '{') || startsWith(inputs.runs-on, '[')) && fromJSON(inputs.runs-on) ||
+        inputs.runs-on
+      }}
+    permissions:
+      actions: read
+      id-token: write
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Refuse actor that cannot write
+        if: inputs.write-access-check-runs-on == ''
+        uses: $/.github/actions/check-if-user-can-write
+        with:
+          user: ${{ github.actor }}
+          fail-when-user-cannot-write: true
+
+      - name: Start sandbox
+        id: sandbox
+        if: inputs.dev-container-image != ''
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@d4c448cbe02876bd1c2c87973d5c170ce60180a3
+        with:
+          keep-images: ${{ inputs.keep-sandbox-images }}
+
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up dev container in sandbox
+        id: dev-container
+        if: inputs.dev-container-image != ''
+        uses: $/.github/actions/setup-dev-container-in-sandbox
+        with:
+          sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+          copy-working-directory-into-sandbox-path: >-
+            ${{ steps.sandbox.outputs.copy-working-directory-into-sandbox-path }}
+          dev-container-image: ${{ inputs.dev-container-image }}
+
+      - name: Set up Claude Code in dev container
+        id: claude-code
+        if: inputs.dev-container-image != ''
+        uses: $/.github/actions/setup-claude-code-in-dev-container
+        with:
+          dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
+          start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
+          claude-code-version: 2.1.325 # anthropics/claude-code-action v1.0.276
+
+      - name: Locate company agent plugins
+        id: company-agent-plugins
+        uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
+
+      - name: Run Claude Code action
+        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        with:
+          trigger_phrase: ${{ inputs.trigger-phrase }}
+          use_commit_signing: true
+          path_to_claude_code_executable: ${{ steps.claude-code.outputs.claude-code-path }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: |
+            ${{ steps.company-agent-plugins.outputs.folder-path }}
+            ${{ inputs.plugin-marketplaces }}
+          plugins: ${{ inputs.plugins }}
+          claude_args: >-
+            ${{ inputs.dev-container-image != '' && '--permission-mode bypassPermissions' || '' }}
+            ${{ inputs.claude-args }}
+
+      - name: Show tool relay log
+        if: always() && steps.claude-code.outputs.tool-relay-log-path != ''
+        env:
+          TOOL_RELAY_LOG_PATH: ${{ steps.claude-code.outputs.tool-relay-log-path }}
+        run: |
+          if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
+            cat "$TOOL_RELAY_LOG_PATH"
+          fi
+
+      - name: Stop sandbox
+        if: always() && steps.sandbox.outputs.container-id != ''
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@d4c448cbe02876bd1c2c87973d5c170ce60180a3
+        with:
+          container-id: ${{ steps.sandbox.outputs.container-id }}

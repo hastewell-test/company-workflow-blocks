@@ -1,0 +1,55 @@
+name: Set up Claude Code in dev container
+description: >-
+  Makes a Claude Code wrapper, which is a command that runs Claude Code in a dev container instead of on the runner.
+  Leaves the start of the dev container to the wrapper's first call, so the working directory of that call becomes the
+  workspace. Lets only the environment variables whose names start with ANTHROPIC_ or CLAUDE_, and the limits
+  MCP_TIMEOUT, MCP_TOOL_TIMEOUT and MAX_MCP_OUTPUT_TOKENS, reach Claude Code. Makes the tool servers, the pictures of
+  comments and the settings file that Claude Code Action prepares on the runner available to Claude Code in the dev
+  container, while the tool servers and their tokens stay on the runner. Keeps out of the dev container every settings
+  file, argument, tool server answer and job log that holds the value of an environment variable whose name contains
+  TOKEN, SECRET or PASSWORD, except for the variables that reach Claude Code.
+
+inputs:
+  dev-containers-tool-path:
+    description: The path of the Dev Containers tool.
+    required: true
+  start-dev-container-path:
+    description: >-
+      The path of a command that starts the dev container on its first call and outputs the started dev container as
+      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the folder of a dev container
+      feature to add and the options of that feature as JSON. The Claude Code wrapper calls it on each call, so the
+      working directory of the first call becomes the workspace.
+    required: true
+  claude-code-version:
+    description: >-
+      The version of Claude Code to install in the dev container, such as 2.1.325, latest or stable. An image that
+      already has Claude Code keeps its own version.
+    required: true
+  bun-path:
+    description: >-
+      The path of the bun command that runs the secret check and the tool relay of the Claude Code wrapper. The tool
+      relay connects Claude Code in the dev container with the tool servers on the runner. The default is the bun
+      command that is on the path when the Claude Code wrapper is called.
+    default: bun
+
+outputs:
+  claude-code-path:
+    description: The path of the Claude Code wrapper, which is called like Claude Code itself.
+    value: ${{ steps.setup.outputs.claude-code-path }}
+  tool-relay-log-path:
+    description: >-
+      The path of the tool relay's log, which says what happened to each tool server and each refused tool call. The
+      file exists once the Claude Code wrapper was called with tool servers.
+    value: ${{ steps.setup.outputs.tool-relay-log-path }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        DEV_CONTAINERS_TOOL_PATH: ${{ inputs.dev-containers-tool-path }}
+        START_DEV_CONTAINER_PATH: ${{ inputs.start-dev-container-path }}
+        CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
+        BUN_PATH: ${{ inputs.bun-path }}
+      run: bash "$GITHUB_ACTION_PATH/setup-claude-code-in-dev-container.sh"

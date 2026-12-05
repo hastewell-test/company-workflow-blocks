@@ -1,0 +1,49 @@
+name: Set up dev container in sandbox
+description: >-
+  Makes commands that run a dev container in a sandbox's Docker: a Dev Containers tool wrapper, which is called like
+  the Dev Containers tool itself, and a command that starts the dev container. The start copies the working directory
+  into the sandbox first.
+
+inputs:
+  sandbox-docker-path:
+    description: The path of a command that runs the sandbox's Docker and is called like docker itself.
+    required: true
+  copy-working-directory-into-sandbox-path:
+    description: >-
+      The path of a command that copies its working directory into the sandbox, to the same path, without the
+      credentials that Git configuration files hold in URLs and extra headers. It takes the owner of the copied files
+      as a user ID and a group ID, such as 1000:1000, as the containers of the sandbox's Docker see them.
+    required: true
+  dev-container-image:
+    description: >-
+      The image that the dev container is made from. A dev container definition in the working directory is not used.
+    required: true
+
+outputs:
+  dev-containers-tool-path:
+    description: >-
+      The path of the Dev Containers tool wrapper, which runs the Dev Containers tool in the sandbox and is called like
+      the Dev Containers tool itself. The working directory of a call has to exist in the sandbox at the same path.
+    value: ${{ steps.setup.outputs.dev-containers-tool-path }}
+  start-dev-container-path:
+    description: >-
+      The path of a command that starts the dev container on its first call and outputs the started dev container as
+      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the folder of a dev container
+      feature to add and the options of that feature as JSON. The first call copies its working directory into the
+      sandbox with the copy-working-directory-into-sandbox command, giving the files to the Dev Containers tool's user,
+      and that working directory becomes the dev container's workspace. The sandbox's Docker pulls the image when it
+      lacks it.
+    value: ${{ steps.setup.outputs.start-dev-container-path }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        SANDBOX_DOCKER_PATH: ${{ inputs.sandbox-docker-path }}
+        COPY_WORKING_DIRECTORY_INTO_SANDBOX_PATH: ${{ inputs.copy-working-directory-into-sandbox-path }}
+        DEV_CONTAINER_IMAGE: ${{ inputs.dev-container-image }}
+        DEV_CONTAINERS_TOOL_IMAGE: >-
+          ghcr.io/hastewell-test/dev-containers-tool:0.90.0-alpine3.22.8@DIGEST_OF_DEV_CONTAINERS_TOOL_IMAGE
+      run: bash "$GITHUB_ACTION_PATH/setup-dev-container-in-sandbox.sh"

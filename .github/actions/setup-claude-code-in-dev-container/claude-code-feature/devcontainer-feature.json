@@ -1,0 +1,15 @@
+{
+  "id": "claude-code",
+  "version": "1.1.0",
+  "name": "Claude Code",
+  "description": "Installs Claude Code in a dev container when the dev container is created, for the user that the dev container runs as. Leaves a dev container as it is when it already has Claude Code.",
+  "options": {
+    "version": {
+      "type": "string",
+      "default": "latest",
+      "description": "The version of Claude Code to install, such as 2.1.325, latest or stable."
+    }
+  },
+  "installsAfter": ["ghcr.io/anthropics/devcontainer-features/claude-code"],
+  "onCreateCommand": "/usr/local/share/claude-code-feature/install-claude-code.sh"
+}

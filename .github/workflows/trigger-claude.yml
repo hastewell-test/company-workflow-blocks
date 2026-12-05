@@ -1,0 +1,63 @@
+name: Trigger Claude
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        type: string
+        default: ubuntu-latest
+      write-access-check-runs-on:
+        type: string
+        default: ""
+      dev-container-image:
+        type: string
+        default: ""
+      keep-sandbox-images:
+        type: boolean
+        default: true
+      trigger-phrase:
+        type: string
+        default: "@claude"
+      plugin-marketplaces:
+        type: string
+        default: ""
+      plugins:
+        type: string
+        default: ""
+      claude-args:
+        type: string
+        default: ""
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+jobs:
+  claude:
+    if: |
+      (
+        github.event_name == 'issues' && (
+          contains(github.event.issue.body, inputs.trigger-phrase) ||
+          contains(github.event.issue.title, inputs.trigger-phrase)
+        )
+      ) || (
+        github.event_name == 'issue_comment' &&
+        contains(github.event.comment.body, inputs.trigger-phrase)
+      ) || (
+        github.event_name == 'pull_request_review_comment' &&
+        contains(github.event.comment.body, inputs.trigger-phrase)
+      ) || (
+        github.event_name == 'pull_request_review' &&
+        contains(github.event.review.body, inputs.trigger-phrase)
+      )
+    uses: $/.github/workflows/run-claude.yml
+    with:
+      runs-on: ${{ inputs.runs-on }}
+      write-access-check-runs-on: ${{ inputs.write-access-check-runs-on }}
+      dev-container-image: ${{ inputs.dev-container-image }}
+      keep-sandbox-images: ${{ inputs.keep-sandbox-images }}
+      trigger-phrase: ${{ inputs.trigger-phrase }}
+      plugin-marketplaces: ${{ inputs.plugin-marketplaces }}
+      plugins: ${{ inputs.plugins }}
+      claude-args: ${{ inputs.claude-args }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

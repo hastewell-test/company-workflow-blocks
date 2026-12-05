@@ -1,0 +1,42 @@
+name: Publish Dev Containers tool image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - processor: amd64
+            runs-on: ubuntu-24.04
+          - processor: arm64
+            runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runs-on }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Build and push the image for one processor
+        id: build
+        env:
+          PROCESSOR: ${{ matrix.processor }}
+          TOKEN: ${{ github.token }}
+        run: bash .github/workflow-scripts/publish-dev-containers-tool-image/build-and-push-image.sh
+
+  join:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Join the images of the processors under one tag
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          TOKEN: ${{ github.token }}
+        run: bash .github/workflow-scripts/publish-dev-containers-tool-image/join-images.sh
