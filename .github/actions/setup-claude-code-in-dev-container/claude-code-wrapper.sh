@@ -144,6 +144,7 @@ environment_for_claude_code() {
     value=${!name}
     printf '%s\n' "export $name='${value//$single_quote/$single_quote\\$single_quote$single_quote}'"
   done
+  printf '%s\n' "export IS_SANDBOX=1"
 }
 
 send_environment_into_dev_container() {
