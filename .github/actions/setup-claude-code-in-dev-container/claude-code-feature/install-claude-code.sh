@@ -1,11 +1,8 @@
 #!/bin/sh
 set -eu
 
-if command -v claude > /dev/null || [ -x "$HOME/.local/bin/claude" ]; then
-  exit 0
-fi
-
 version=$(cat /usr/local/share/claude-code-feature/version)
+rm -f "$HOME/.local/bin/claude"
 install_command='curl --fail --silent --show-error --location https://claude.ai/install.sh | bash -s -- "$1"'
 
 for attempt in 1 2 3; do

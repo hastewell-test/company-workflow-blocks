@@ -185,7 +185,7 @@ run_claude_code() {
     rm -f "$call_folder/environment"
     cd "$2"
     shift 2
-    claude_code_path=$(command -v claude || echo "$HOME/.local/bin/claude")
+    claude_code_path=$HOME/.local/bin/claude
     if [ ! -x "$claude_code_path" ] && [ ! -w "$HOME" ]; then
       echo "The dev container has no Claude Code, and its user cannot write the home folder $HOME to get it." >&2
       exit 1

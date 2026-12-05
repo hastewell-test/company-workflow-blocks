@@ -1,8 +1,8 @@
 {
   "id": "claude-code",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "name": "Claude Code",
-  "description": "Installs Claude Code in a dev container when the dev container is created, for the user that the dev container runs as. Leaves a dev container as it is when it already has Claude Code.",
+  "description": "Installs Claude Code in a dev container when the dev container is created, for the user that the dev container runs as, also when the image already has Claude Code.",
   "options": {
     "version": {
       "type": "string",
