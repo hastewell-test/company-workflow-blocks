@@ -15,6 +15,9 @@ on:
       keep-sandbox-images:
         type: boolean
         default: true
+      queue-runs-on-same-issue-or-pull-request:
+        type: boolean
+        default: false
       trigger-phrase:
         type: string
         default: "@claude"
@@ -55,6 +58,7 @@ jobs:
       write-access-check-runs-on: ${{ inputs.write-access-check-runs-on }}
       dev-container-image: ${{ inputs.dev-container-image }}
       keep-sandbox-images: ${{ inputs.keep-sandbox-images }}
+      queue-runs-on-same-issue-or-pull-request: ${{ inputs.queue-runs-on-same-issue-or-pull-request }}
       trigger-phrase: ${{ inputs.trigger-phrase }}
       plugin-marketplaces: ${{ inputs.plugin-marketplaces }}
       plugins: ${{ inputs.plugins }}
