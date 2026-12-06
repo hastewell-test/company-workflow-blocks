@@ -17,7 +17,7 @@ on:
         default: true
       queue-runs-on-same-issue-or-pull-request:
         type: boolean
-        default: false
+        default: true
       trigger-phrase:
         type: string
         default: "@claude"
