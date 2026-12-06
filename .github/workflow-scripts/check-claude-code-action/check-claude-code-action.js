@@ -351,7 +351,9 @@ async function main() {
   await check("Pictures of comments are saved where the wrapper reads them", async () => {
     const { downloadCommentImages } = await import(`${actionFolder}/src/github/utils/image-downloader.ts`);
     const pictureUrl = `${process.env.GITHUB_SERVER_URL}/user-attachments/assets/${pictureGuid}`;
+    const commentBody = `![picture](${pictureUrl})`;
     const signedUrl = `https://private-user-images.githubusercontent.com/1/picture-${pictureGuid}.png?jwt=x`;
+    const commentHtml = `<img src="${signedUrl}">`;
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => (
       String(url) === signedUrl ? new Response(pictureBytes) : realFetch(url, options)
@@ -359,10 +361,10 @@ async function main() {
     let saved;
     try {
       saved = await downloadCommentImages(
-        { rest: { issues: { getComment: async () => ({ data: { body_html: `<img src="${signedUrl}">` } }) } } },
+        { rest: { issues: { getComment: async () => ({ data: { body: commentBody, body_html: commentHtml } }) } } },
         "owner",
         "repo",
-        [{ type: "issue_comment", id: "1", body: `![picture](${pictureUrl})` }],
+        [{ type: "issue_comment", id: "1", body: commentBody }],
       );
     } finally {
       globalThis.fetch = realFetch;

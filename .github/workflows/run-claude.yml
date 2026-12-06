@@ -114,14 +114,14 @@ jobs:
         with:
           dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
           start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
-          claude-code-version: 2.1.325 # anthropics/claude-code-action v1.0.276
+          claude-code-version: 2.1.337 # anthropics/claude-code-action v1.0.296
 
       - name: Locate company agent plugins
         id: company-agent-plugins
         uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
 
       - name: Run Claude Code action
-        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           trigger_phrase: ${{ inputs.trigger-phrase }}
           use_commit_signing: true
