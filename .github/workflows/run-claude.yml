@@ -144,6 +144,21 @@ jobs:
             cat "$TOOL_RELAY_LOG_PATH"
           fi
 
+      - name: E2E list the processes in the sandbox after the Claude step
+        if: always() && steps.sandbox.outputs.container-id != ''
+        env:
+          SANDBOX_DOCKER_PATH: ${{ steps.sandbox.outputs.sandbox-docker-path }}
+        run: |
+          date --utc +%H:%M:%S.%N
+          for container in $("$SANDBOX_DOCKER_PATH" ps --quiet); do
+            "$SANDBOX_DOCKER_PATH" top "$container" -eo pid,etime,args || true
+          done
+          sleep 5
+          date --utc +%H:%M:%S.%N
+          for container in $("$SANDBOX_DOCKER_PATH" ps --quiet); do
+            "$SANDBOX_DOCKER_PATH" top "$container" -eo pid,etime,args || true
+          done
+
       - name: Stop sandbox
         if: always() && steps.sandbox.outputs.container-id != ''
         uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
