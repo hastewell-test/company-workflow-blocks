@@ -149,3 +149,23 @@ jobs:
         uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@f68676c047e5d807aecfaad8ffa91ee2da559ea8
         with:
           container-id: ${{ steps.sandbox.outputs.container-id }}
+
+  report-failure-in-claude-comment:
+    needs: claude
+    if: always() && (needs.claude.result == 'failure' || needs.claude.result == 'cancelled')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Set up the code of Claude Code Action
+        id: claude-code-action
+        uses: $/.github/actions/setup-claude-code-action-code
+        with:
+          commit: f3b070c88125d33dbae5653df5f143101d4ea9dc # anthropics/claude-code-action v1.0.276
+
+      - name: Report the failure in Claude's unfinished comment
+        uses: $/.github/actions/report-failure-in-unfinished-claude-comment
+        with:
+          claude-code-action-path: ${{ steps.claude-code-action.outputs.folder-path }}

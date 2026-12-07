@@ -13,7 +13,9 @@ if (process.env.CLAUDE_CODE_ACTION_CHECK_HOME !== os.homedir()) {
   fs.rmSync(home, { recursive: true, force: true });
   process.exit(check.status ?? 1);
 }
-const setupActionFolder = path.join(__dirname, "..", "..", "actions", "setup-claude-code-in-dev-container");
+const actionsFolder = path.join(__dirname, "..", "..", "actions");
+const setupActionFolder = path.join(actionsFolder, "setup-claude-code-in-dev-container");
+const reportFailureActionFolder = path.join(actionsFolder, "report-failure-in-unfinished-claude-comment");
 const wrapperPath = path.join(setupActionFolder, "claude-code-wrapper.sh");
 const scratchFolder = fs.mkdtempSync(path.join(os.tmpdir(), "claude-code-action-check-"));
 const containerWorkspaceFolder = "/workspace";
@@ -22,6 +24,7 @@ const fakeToken = "fake-github-token";
 const jobLogText = "the log of job 42\n";
 const pictureBytes = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const pictureGuid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const claudeBot = { login: "claude[bot]", type: "Bot" };
 const allowedTools = [
   "mcp__github_comment__update_claude_comment",
   "mcp__github_inline_comment__create_inline_comment",
@@ -60,7 +63,14 @@ const variableNamePatterns = {
 
 function startFakeGithub() {
   const requests = [];
+  const comments = { issue: [], review: [] };
   const plainText = { headers: { "content-type": "text/plain" } };
+  const commentWithId = (kind, pathname) => comments[kind].find((comment) => pathname.endsWith(`/${comment.id}`));
+  const addComment = (kind, body) => {
+    const comment = { id: 100 + comments.issue.length + comments.review.length, user: claudeBot, body: body.body };
+    comments[kind].push(comment);
+    return Response.json(comment, { status: 201 });
+  };
   const answers = [
     ["GET", /\/git\/ref\/heads\//, () => Response.json({ object: { sha: "base-commit" } })],
     ["GET", /\/git\/commits\//, () => Response.json({ sha: "base-commit", tree: { sha: "base-tree" } })],
@@ -70,6 +80,13 @@ function startFakeGithub() {
     ["PATCH", /\/git\/refs\/heads\//, () => Response.json({})],
     ["GET", /\/actions\/runs$/, () => Response.json({ total_count: 0, workflow_runs: [] })],
     ["GET", /\/actions\/jobs\/42\/logs$/, () => new Response(jobLogText, plainText)],
+    ["POST", /\/issues\/1\/comments$/, (pathname, body) => addComment("issue", body)],
+    ["POST", /\/pulls\/1\/comments\/\d+\/replies$/, (pathname, body) => addComment("review", body)],
+    ["GET", /\/issues\/1\/comments$/, () => Response.json(comments.issue)],
+    ["GET", /\/pulls\/1\/comments$/, () => Response.json(comments.review)],
+    ["GET", /\/issues\/comments\/\d+$/, (pathname) => Response.json(commentWithId("issue", pathname))],
+    ["GET", /\/pulls\/comments\/\d+$/, (pathname) => Response.json(commentWithId("review", pathname))],
+    ["PATCH", /\/(issues|pulls)\/comments\/\d+$/, (pathname, body) => Response.json({ id: 1, ...body })],
   ];
   const server = Bun.serve({
     port: 0,
@@ -78,10 +95,10 @@ function startFakeGithub() {
       const body = request.method === "GET" ? null : await request.json().catch(() => null);
       requests.push({ method: request.method, pathname, body });
       const answer = answers.find(([method, pattern]) => method === request.method && pattern.test(pathname));
-      return answer ? answer[2]() : Response.json({ message: "Not Found" }, { status: 404 });
+      return answer ? answer[2](pathname, body) : Response.json({ message: "Not Found" }, { status: 404 });
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, requests, stop: () => server.stop(true) };
+  return { url: `http://127.0.0.1:${server.port}`, requests, comments, stop: () => server.stop(true) };
 }
 
 function writeFakeClaudeCode() {
@@ -380,11 +397,84 @@ async function main() {
     );
   });
 
+  for (const [eventName, kind, entityPayload] of [
+    ["issue_comment", "issue", { issue: { number: 1 }, comment: { id: 5 } }],
+    ["pull_request_review_comment", "review", { pull_request: { number: 1 }, comment: { id: 5 } }],
+  ]) {
+    const description = `Claude's unfinished comment of a stopped run gets the action's failure message (${eventName})`;
+    await check(description, async () => {
+      const { createOctokit } = await import(`${actionFolder}/src/github/api/client.ts`);
+      const { createInitialComment } = await import(`${actionFolder}/src/github/operations/comments/create-initial.ts`);
+      const { createCommentBody, createJobRunLink } = await import(
+        `${actionFolder}/src/github/operations/comments/common.ts`
+      );
+      const { updateCommentBody } = await import(`${actionFolder}/src/github/operations/comment-logic.ts`);
+      const runId = "123";
+      const linkToRun = createJobRunLink("owner", "repo", runId);
+      fakeGithub.comments.issue = [];
+      fakeGithub.comments.review = [];
+      process.env.GITHUB_OUTPUT = path.join(scratchFolder, "github-output");
+      const startedComment = await createInitialComment(createOctokit(fakeToken).rest, {
+        eventName, runId, entityNumber: 1, isPR: kind === "review", payload: entityPayload,
+        repository: { owner: "owner", repo: "repo" }, inputs: { useStickyComment: false },
+      });
+      const progressComment = {
+        id: 12, user: claudeBot, body: `### Todo\n- [x] Read the files\n- [ ] Write the change\n\n${linkToRun}`,
+      };
+      fakeGithub.comments[kind].push(
+        progressComment,
+        { id: 13, user: { login: "someone", type: "User" }, body: `> ${createCommentBody(linkToRun)}` },
+        { id: 14, user: claudeBot, body: createCommentBody(createJobRunLink("owner", "repo", "999")) },
+      );
+      const unfinishedComments = [startedComment, progressComment];
+      const eventPath = path.join(scratchFolder, `${eventName}.json`);
+      fs.writeFileSync(eventPath, JSON.stringify({ action: "created", ...entityPayload }));
+      const firstRequest = fakeGithub.requests.length;
+      const report = Bun.spawn(
+        ["bash", path.join(reportFailureActionFolder, "report-failure-in-unfinished-claude-comment.sh")],
+        {
+          env: {
+            ...process.env, GITHUB_ACTION_PATH: reportFailureActionFolder, CLAUDE_CODE_ACTION_PATH: actionFolder,
+            GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: "owner/repo",
+            GITHUB_RUN_ID: runId, GITHUB_ACTOR: "someone", GITHUB_TOKEN: fakeToken,
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      const output = `${await new Response(report.stdout).text()}${await new Response(report.stderr).text()}`;
+      expect(await report.exited === 0, `the report failed: ${output}`);
+      const updates = fakeGithub.requests.slice(firstRequest).filter((request) => request.method === "PATCH");
+      const commentsPath = kind === "review" ? "/repos/owner/repo/pulls/comments" : "/repos/owner/repo/issues/comments";
+      const updateOf = (comment) => updates.find((update) => update.pathname === `${commentsPath}/${comment.id}`);
+      expect(
+        updates.length === unfinishedComments.length && unfinishedComments.every(updateOf),
+        `the report changed ${updates.map((update) => update.pathname).join(", ") || "nothing"} instead of only the` +
+          " unfinished comments of the stopped run",
+      );
+      for (const comment of unfinishedComments) {
+        const expectedBody = updateCommentBody({
+          currentBody: comment.body, actionFailed: true, executionDetails: null,
+          jobUrl: `${process.env.GITHUB_SERVER_URL}/owner/repo/actions/runs/${runId}`,
+        });
+        const body = updateOf(comment).body?.body;
+        expect(body === expectedBody, `comment ${comment.id} did not get the action's failure message: ${body}`);
+        expect(
+          !body.includes(linkToRun) && !/Claude Code is working/.test(body),
+          `the failure message of comment ${comment.id} still reads as unfinished: ${body}`,
+        );
+      }
+    });
+  }
+
   for (const serverProcess of serverProcesses) serverProcess.kill();
   fakeGithub.stop();
   fs.rmSync(scratchFolder, { recursive: true, force: true });
   if (failures > 0) {
-    console.log(`${failures} check(s) failed: Claude Code Action does not fit the wrapper and the relay as they are`);
+    console.log(
+      `${failures} check(s) failed: Claude Code Action does not fit the wrapper, the tool relay and the failure report` +
+        " as they are",
+    );
     process.exit(1);
   }
 }

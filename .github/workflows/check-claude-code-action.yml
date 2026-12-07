@@ -9,6 +9,7 @@ on:
       - .github/workflows/run-claude.yml
       - .github/actions/setup-claude-code-in-dev-container/**
       - .github/actions/setup-claude-code-action-code/**
+      - .github/actions/report-failure-in-unfinished-claude-comment/**
       - .github/workflow-scripts/check-claude-code-action/**
 
 jobs:
@@ -31,7 +32,7 @@ jobs:
         with:
           commit: ${{ steps.pinned-commit.outputs.commit }}
 
-      - name: Check Claude Code Action against the wrapper and the tool relay
+      - name: Check Claude Code Action against the wrapper, the tool relay and the failure report
         env:
           CLAUDE_CODE_ACTION_PATH: ${{ steps.claude-code-action.outputs.folder-path }}
         run: bun .github/workflow-scripts/check-claude-code-action/check-claude-code-action.js "$CLAUDE_CODE_ACTION_PATH"

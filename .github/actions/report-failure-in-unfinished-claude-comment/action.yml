@@ -1,0 +1,29 @@
+name: Report failure in unfinished Claude comment
+description: >-
+  Writes Claude Code Action's failure message into Claude's comment of this workflow run when the comment was left
+  unfinished, because the job of Claude Code Action stopped before the action could finish the comment, such as when
+  its runner stopped. Uses Claude Code Action's own code that finishes the comment after a failed run, so the comment
+  reads as after any failure of the action. A comment is unfinished while it holds the link to this workflow run that
+  the action writes into the comment when it starts and removes when it finishes it. Looks only at comments written by
+  bots, in the place where Claude Code Action writes its comment for the event: the review comments of the pull
+  request for a review comment event, otherwise the comments of the issue or pull request. Changes nothing when no
+  comment is unfinished.
+
+inputs:
+  claude-code-action-path:
+    description: >-
+      The path of a folder that holds the code of Claude Code Action, at the commit that the workflow run uses, and its
+      installed packages.
+    required: true
+  token:
+    description: The token for the requests to GitHub. The default is the token of the workflow run.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLAUDE_CODE_ACTION_PATH: ${{ inputs.claude-code-action-path }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/report-failure-in-unfinished-claude-comment.sh"
