@@ -1,0 +1,45 @@
+name: Set up Claude Code Action code
+description: >-
+  Checks out the code of Claude Code Action at a commit into the folder claude-code-action of the working directory,
+  then installs the Bun version that this commit names and the packages of its code, as Claude Code Action does when it
+  runs. Scripts can then run parts of Claude Code Action's code with Bun.
+
+inputs:
+  commit:
+    description: The commit of Claude Code Action to check out, as a full commit SHA.
+    required: true
+
+outputs:
+  folder-path:
+    description: The path of the folder that holds the code of Claude Code Action and its installed packages.
+    value: ${{ github.workspace }}/claude-code-action
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout Claude Code Action
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      with:
+        repository: anthropics/claude-code-action
+        ref: ${{ inputs.commit }}
+        path: claude-code-action
+        persist-credentials: false
+
+    - name: Find the Bun version of Claude Code Action
+      id: bun
+      shell: bash
+      env:
+        CLAUDE_CODE_ACTION_PATH: ${{ github.workspace }}/claude-code-action
+      run: bash "$GITHUB_ACTION_PATH/find-bun-version.sh"
+
+    - name: Install Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version: ${{ steps.bun.outputs.version }}
+        no-cache: true
+
+    - name: Install the packages of Claude Code Action
+      shell: bash
+      env:
+        CLAUDE_CODE_ACTION_PATH: ${{ github.workspace }}/claude-code-action
+      run: bash "$GITHUB_ACTION_PATH/install-packages.sh"
