@@ -120,6 +120,10 @@ jobs:
         id: company-agent-plugins
         uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
 
+      - name: "E2E: stop the runner suddenly while Claude works"
+        if: contains(github.event.comment.body, 'e2e-stop-runner')
+        run: sudo setsid nohup bash -c 'sleep 90; pkill -KILL -f Runner.Worker; pkill -KILL -f Runner.Listener' > /dev/null 2>&1 &
+
       - name: Run Claude Code action
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
@@ -134,6 +138,10 @@ jobs:
           claude_args: >-
             ${{ inputs.dev-container-image != '' && '--permission-mode bypassPermissions' || '' }}
             ${{ inputs.claude-args }}
+
+      - name: "E2E: fail after Claude Code Action finished"
+        if: contains(github.event.comment.body, 'e2e-fail-after-claude')
+        run: exit 1
 
       - name: Show tool relay log
         if: always() && steps.claude-code.outputs.tool-relay-log-path != ''
