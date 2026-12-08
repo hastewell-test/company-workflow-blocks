@@ -90,7 +90,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@4b82805507eebd7091c523041eff51d911c0763d
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@e4bb8edca3c432d1b9a08cfc76f78320c851d707
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 
@@ -143,12 +143,6 @@ jobs:
           if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
             cat "$TOOL_RELAY_LOG_PATH"
           fi
-
-      - name: Stop sandbox
-        if: always() && steps.sandbox.outputs.container-id != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@4b82805507eebd7091c523041eff51d911c0763d
-        with:
-          container-id: ${{ steps.sandbox.outputs.container-id }}
 
   report-failure-in-claude-comment:
     needs: claude
