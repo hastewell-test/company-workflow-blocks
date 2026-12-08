@@ -2,6 +2,7 @@
 set -euo pipefail
 
 wrapper_folder=$(dirname "$0")
+working_directory=$(realpath .)
 dev_containers_tool_path=$(< "$wrapper_folder/dev-containers-tool-path")
 start_dev_container_path=$(< "$wrapper_folder/start-dev-container-path")
 claude_code_feature=$(< "$wrapper_folder/claude-code-feature")
@@ -63,15 +64,66 @@ copy_new_pictures_into_dev_container() {
   mv "$wrapper_folder/time-of-this-picture-copy" "$wrapper_folder/time-of-last-picture-copy"
 }
 
-copy_added_plugin_marketplace_into_dev_container() {
+is_in_working_directory() {
+  local path=$1
+  [[ $path == "$working_directory" || $path == "$working_directory"/* ]]
+}
+
+is_name_of_same_or_parent_folder() {
+  local name=$1
+  [[ $name == "" || $name == . || $name == .. ]]
+}
+
+path_in_dev_container_when_reached_through_working_directory() {
+  local path=$1 reached_folder=$working_directory name link_target rest_of_path
+  local -a names_left names_of_link_target
+  if [[ $path == /* ]]; then
+    reached_folder=/
+  fi
+  mapfile -d / -t names_left < <(printf '%s' "$path")
+  while (( ${#names_left[@]} > 0 )); do
+    name=${names_left[0]}
+    if is_in_working_directory "$reached_folder" && ! is_name_of_same_or_parent_folder "$name"; then
+      break
+    fi
+    names_left=("${names_left[@]:1}")
+    if [[ $name == "" || $name == . ]]; then
+      continue
+    elif [[ $name == .. ]]; then
+      reached_folder=${reached_folder%/*}
+      reached_folder=${reached_folder:-/}
+    elif [[ -L $reached_folder/$name ]]; then
+      IFS= read -r -d '' link_target < <(readlink --zero "$reached_folder/$name") || return
+      if [[ $link_target == /* ]]; then
+        reached_folder=/
+      fi
+      mapfile -d / -t names_of_link_target < <(printf '%s' "$link_target")
+      names_left=("${names_of_link_target[@]}" "${names_left[@]}")
+    else
+      reached_folder=${reached_folder%/}/$name
+    fi
+  done
+  if is_in_working_directory "$reached_folder"; then
+    rest_of_path=$(IFS=/ && printf '%s' "${names_left[*]}")
+    printf '%s\n' "$container_workspace_folder${reached_folder#"$working_directory"}${rest_of_path:+/$rest_of_path}"
+  fi
+}
+
+make_added_plugin_marketplace_reachable_in_dev_container() {
+  local marketplace_folder=${claude_code_arguments[3]:-} path_in_dev_container
   if [[
     ${claude_code_arguments[0]:-} == plugin &&
     ${claude_code_arguments[1]:-} == marketplace &&
     ${claude_code_arguments[2]:-} == add &&
-    -d ${claude_code_arguments[3]:-}
+    -d $marketplace_folder
   ]]; then
-    claude_code_arguments[3]=$(realpath "${claude_code_arguments[3]}")
-    copy_files_into_dev_container "${claude_code_arguments[3]}" .
+    path_in_dev_container=$(path_in_dev_container_when_reached_through_working_directory "$marketplace_folder")
+    if [[ -n $path_in_dev_container ]]; then
+      claude_code_arguments[3]=$path_in_dev_container
+    else
+      claude_code_arguments[3]=$(realpath "$marketplace_folder")
+      copy_files_into_dev_container "${claude_code_arguments[3]}" .
+    fi
   fi
 }
 
@@ -218,7 +270,7 @@ call_folder_in_dev_container=""
 
 start_dev_container_or_read_it
 copy_new_pictures_into_dev_container
-copy_added_plugin_marketplace_into_dev_container
+make_added_plugin_marketplace_reachable_in_dev_container
 send_changed_claude_code_settings_into_dev_container
 
 trap end_call EXIT
