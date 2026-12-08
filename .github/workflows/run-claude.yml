@@ -90,7 +90,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@e8ab3d59d9b40e66e2d2de6de4de8f22db9dd1ca
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@90d6bf413d29b8e461b675c98b11598e4bab5c14
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 
