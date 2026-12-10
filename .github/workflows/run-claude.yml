@@ -124,7 +124,7 @@ jobs:
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           trigger_phrase: ${{ inputs.trigger-phrase }}
-          use_commit_signing: true
+          use_commit_signing: ${{ inputs.dev-container-image != '' }}
           path_to_claude_code_executable: ${{ steps.claude-code.outputs.claude-code-path }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: |
