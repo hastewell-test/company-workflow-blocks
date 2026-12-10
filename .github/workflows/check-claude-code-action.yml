@@ -14,7 +14,7 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -41,10 +41,14 @@ jobs:
         id: claude-code
         run: bash .github/workflow-scripts/check-claude-code-action/find-pinned-claude-code-version.sh
 
-      - name: Install Claude Code
+      - name: Build the folder of Claude Code with the image build's own builder
         env:
           CLAUDE_CODE_VERSION: ${{ steps.claude-code.outputs.version }}
-        run: curl --fail --silent --show-error --location https://claude.ai/install.sh | bash -s -- "$CLAUDE_CODE_VERSION"
+        run: >-
+          bash .github/workflow-scripts/check-claude-code-action/build-claude-code-folder.sh
+          "$CLAUDE_CODE_VERSION" "$RUNNER_TEMP/claude-code"
 
       - name: Check that Claude Code runs as root in bypass mode in a sandbox
-        run: bash .github/workflow-scripts/check-claude-code-action/check-claude-code-as-root-in-sandbox.sh "$HOME/.local/bin/claude"
+        run: >-
+          bash .github/workflow-scripts/check-claude-code-action/check-claude-code-as-root-in-sandbox.sh
+          "$RUNNER_TEMP/claude-code/bin/claude"

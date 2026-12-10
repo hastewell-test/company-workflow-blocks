@@ -90,7 +90,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@4b82805507eebd7091c523041eff51d911c0763d
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@52ab5fe05d09755712915fbd2688a5eb3eac0881
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 
@@ -105,7 +105,6 @@ jobs:
           sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
           copy-working-directory-into-sandbox-path: >-
             ${{ steps.sandbox.outputs.copy-working-directory-into-sandbox-path }}
-          dev-container-image: ${{ inputs.dev-container-image }}
 
       - name: Set up Claude Code in dev container
         id: claude-code
@@ -114,6 +113,8 @@ jobs:
         with:
           dev-containers-tool-path: ${{ steps.dev-container.outputs.dev-containers-tool-path }}
           start-dev-container-path: ${{ steps.dev-container.outputs.start-dev-container-path }}
+          docker-path: ${{ steps.dev-container.outputs.docker-path }}
+          dev-container-image: ${{ inputs.dev-container-image }}
           claude-code-version: 2.1.325 # anthropics/claude-code-action v1.0.276
 
       - name: Locate company agent plugins
@@ -124,7 +125,7 @@ jobs:
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           trigger_phrase: ${{ inputs.trigger-phrase }}
-          use_commit_signing: true
+          use_commit_signing: ${{ inputs.dev-container-image != '' }}
           path_to_claude_code_executable: ${{ steps.claude-code.outputs.claude-code-path }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: |
@@ -143,12 +144,6 @@ jobs:
           if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
             cat "$TOOL_RELAY_LOG_PATH"
           fi
-
-      - name: Stop sandbox
-        if: always() && steps.sandbox.outputs.container-id != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/stop-sandbox@4b82805507eebd7091c523041eff51d911c0763d
-        with:
-          container-id: ${{ steps.sandbox.outputs.container-id }}
 
   report-failure-in-claude-comment:
     needs: claude

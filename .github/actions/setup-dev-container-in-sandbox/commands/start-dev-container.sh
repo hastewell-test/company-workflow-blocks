@@ -6,10 +6,8 @@ dev_containers_tool_path=$commands_folder/devcontainer
 copy_working_directory_into_sandbox_path=$(< "$commands_folder/copy-working-directory-into-sandbox-path")
 sandbox_docker_path=$(< "$commands_folder/sandbox-docker-path")
 dev_containers_tool_user=$(< "$commands_folder/dev-containers-tool-user")
-dev_container_image=$(< "$commands_folder/dev-container-image")
 started_dev_container_path=$commands_folder/started-dev-container.json
-feature_reference=${1:?}
-feature_options=${2:?}
+dev_container_image=${1:?}
 dev_container_definition=$(jq --null-input --arg image "$dev_container_image" '{image: $image}')
 
 run_as_root_in_dev_container() {
@@ -28,15 +26,10 @@ pull_image_if_missing() {
 }
 
 bring_up_dev_container() {
-  local features
-  features=$(
-    jq --null-input --compact-output --arg reference "$feature_reference" --argjson options "$feature_options" \
-      '{($reference): $options}'
-  )
   if ! start_report=$(
     "$dev_containers_tool_path" up --workspace-folder "$PWD" \
       --id-label "dev-container-start-folder=$commands_folder" --override-config /dev/stdin --no-lockfile \
-      --additional-features "$features" --skip-post-create <<< "$dev_container_definition"
+      --skip-post-create <<< "$dev_container_definition"
   ); then
     echo "$start_report"
     exit 1

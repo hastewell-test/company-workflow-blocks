@@ -27,7 +27,6 @@ write_settings_of_commands() {
   echo "$SANDBOX_DOCKER_PATH" > "$commands_folder/sandbox-docker-path"
   echo "$COPY_WORKING_DIRECTORY_INTO_SANDBOX_PATH" > "$commands_folder/copy-working-directory-into-sandbox-path"
   echo "$DEV_CONTAINERS_TOOL_IMAGE" > "$commands_folder/dev-containers-tool-image"
-  echo "$DEV_CONTAINER_IMAGE" > "$commands_folder/dev-container-image"
   sandbox_docker run --rm --entrypoint sh "$DEV_CONTAINERS_TOOL_IMAGE" -c 'echo "$(id -u):$(id -g)"' \
     > "$commands_folder/dev-containers-tool-user"
   sandbox_docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -36,6 +35,7 @@ write_settings_of_commands() {
 }
 
 write_outputs() {
+  echo "docker-path=$SANDBOX_DOCKER_PATH" >> "$GITHUB_OUTPUT"
   echo "dev-containers-tool-path=$commands_folder/devcontainer" >> "$GITHUB_OUTPUT"
   echo "start-dev-container-path=$commands_folder/start-dev-container" >> "$GITHUB_OUTPUT"
 }

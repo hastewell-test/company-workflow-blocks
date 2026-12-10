@@ -2,12 +2,17 @@ name: Set up Claude Code in dev container
 description: >-
   Makes a Claude Code wrapper, which is a command that runs Claude Code in a dev container instead of on the runner.
   Leaves the start of the dev container to the wrapper's first call, so the working directory of that call becomes the
-  workspace. Lets only the environment variables whose names start with ANTHROPIC_ or CLAUDE_, and the limits
-  MCP_TIMEOUT, MCP_TOOL_TIMEOUT and MAX_MCP_OUTPUT_TOKENS, reach Claude Code. Makes the tool servers, the pictures of
-  comments and the settings file that Claude Code Action prepares on the runner available to Claude Code in the dev
-  container, while the tool servers and their tokens stay on the runner. Keeps out of the dev container every settings
-  file, argument, tool server answer and job log that holds the value of an environment variable whose name contains
-  TOKEN, SECRET or PASSWORD, except for the variables that reach Claude Code.
+  workspace. That call first builds the image of the dev container: the given image with Claude Code at one exact
+  version and a bash of its own added in one folder, without changing anything the given image has. A builder that
+  matches the image's processor and C library, glibc or musl, installs Claude Code through npm, and only the installed
+  folder and the statically linked bash of Debian are copied into the image. Claude Code uses that bash, through
+  CLAUDE_CODE_SHELL, only when the dev container has neither bash nor zsh on the path. Lets only the environment
+  variables whose names start with ANTHROPIC_ or CLAUDE_, and the limits MCP_TIMEOUT, MCP_TOOL_TIMEOUT and
+  MAX_MCP_OUTPUT_TOKENS, reach Claude Code. Makes the tool servers, the pictures of comments and the settings file that
+  Claude Code Action prepares on the runner available to Claude Code in the dev container, while the tool servers and
+  their tokens stay on the runner. Keeps out of the dev container every settings file, argument, tool server answer and
+  job log that holds the value of an environment variable whose name contains TOKEN, SECRET or PASSWORD, except for the
+  variables that reach Claude Code.
 
 inputs:
   dev-containers-tool-path:
@@ -16,14 +21,22 @@ inputs:
   start-dev-container-path:
     description: >-
       The path of a command that starts the dev container on its first call and outputs the started dev container as
-      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the reference of a published
-      dev container feature to add and the options of that feature as JSON. The Claude Code wrapper calls it on each
-      call, so the working directory of the first call becomes the workspace.
+      JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the image that the dev
+      container is made from. The Claude Code wrapper calls it on each call, so the working directory of the first call
+      becomes the workspace.
+    required: true
+  docker-path:
+    description: >-
+      The path of a command that runs the Docker that the dev container runs on, and is called like docker itself.
+    required: true
+  dev-container-image:
+    description: >-
+      The image that the dev container is made from, before Claude Code is added. The Docker pulls it when it lacks it.
     required: true
   claude-code-version:
     description: >-
-      The version of Claude Code to install in the dev container, such as 2.1.325, latest or stable. It is installed
-      and used also when the image already has Claude Code.
+      The exact version of Claude Code to add to the dev container, such as 2.1.325. It is used also when the image has
+      a Claude Code of its own.
     required: true
   bun-path:
     description: >-
@@ -50,8 +63,8 @@ runs:
       env:
         DEV_CONTAINERS_TOOL_PATH: ${{ inputs.dev-containers-tool-path }}
         START_DEV_CONTAINER_PATH: ${{ inputs.start-dev-container-path }}
-        CLAUDE_CODE_FEATURE: >-
-          ghcr.io/hastewell-test/dev-container-features/claude-code:2.0.0@sha256:f39b64e556e8408244172cbfcb7bf504706e65bbec86b5e4e28270ee4591901e
+        DOCKER_PATH: ${{ inputs.docker-path }}
+        DEV_CONTAINER_IMAGE: ${{ inputs.dev-container-image }}
         CLAUDE_CODE_VERSION: ${{ inputs.claude-code-version }}
         BUN_PATH: ${{ inputs.bun-path }}
       run: bash "$GITHUB_ACTION_PATH/setup-claude-code-in-dev-container.sh"

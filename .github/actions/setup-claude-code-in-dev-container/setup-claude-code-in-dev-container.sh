@@ -8,12 +8,14 @@ install_wrapper() {
   cp --recursive "$GITHUB_ACTION_PATH/tool-relay" "$wrapper_folder/tool-relay"
   cp --recursive "$GITHUB_ACTION_PATH/secret-detection" "$wrapper_folder/secret-detection"
   cp --recursive "$GITHUB_ACTION_PATH/claude-code-action-tool-servers" "$wrapper_folder/claude-code-action-tool-servers"
+  cp --recursive "$GITHUB_ACTION_PATH/image-with-claude-code" "$wrapper_folder/image-with-claude-code"
 }
 
 write_settings_of_wrapper() {
   echo "$DEV_CONTAINERS_TOOL_PATH" > "$wrapper_folder/dev-containers-tool-path"
   echo "$START_DEV_CONTAINER_PATH" > "$wrapper_folder/start-dev-container-path"
-  echo "$CLAUDE_CODE_FEATURE" > "$wrapper_folder/claude-code-feature"
+  echo "$DOCKER_PATH" > "$wrapper_folder/docker-path"
+  echo "$DEV_CONTAINER_IMAGE" > "$wrapper_folder/dev-container-image"
   echo "$CLAUDE_CODE_VERSION" > "$wrapper_folder/claude-code-version"
   echo "$BUN_PATH" > "$wrapper_folder/bun-path"
   touch "$wrapper_folder/time-of-last-picture-copy"
