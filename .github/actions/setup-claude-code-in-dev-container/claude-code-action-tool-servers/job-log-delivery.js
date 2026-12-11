@@ -73,7 +73,7 @@ class JobLogDelivery {
 
   async deliver(message, line, file) {
     const refuse = (reason) => {
-      this.log(`refused the job log: ${reason}`);
+      this.log`refused the job log, because ${reason}`;
       return toolErrorAnswer(message.id, reason);
     };
     if (!message.result || message.result.isError) return line;
@@ -90,7 +90,7 @@ class JobLogDelivery {
       jobLog.content,
     );
     if (!pathInDevContainer) return refuse("the job log could not be copied into the dev container");
-    this.log(`copied a job log of ${jobLog.content.length} bytes into the dev container`);
+    this.log`copied a job log of ${jobLog.content.length} bytes into the dev container`;
     return answerNamingCopy(message, pathInDevContainer, jobLog.content.length);
   }
 

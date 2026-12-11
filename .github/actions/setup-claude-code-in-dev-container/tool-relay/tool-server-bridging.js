@@ -21,7 +21,7 @@ function readConfig(configTextOrPath, log) {
     return null;
   }
   const fileConfig = parseConfig(fileText);
-  if (fileConfig) log(`read the tool servers of the file ${configTextOrPath}`);
+  if (fileConfig) log`read the tool servers of the file ${configTextOrPath}`;
   return fileConfig;
 }
 
@@ -29,14 +29,14 @@ async function bridgeToolServers(configTextOrPath, callFolderName, howToRunServe
   const { log } = context;
   const config = readConfig(configTextOrPath, log);
   if (!config) {
-    log("kept an --mcp-config that is neither JSON nor a file with JSON as it is");
+    log`kept an --mcp-config that is neither JSON nor a file with JSON as it is`;
     return { configText: configTextOrPath, serversToRunOutside: {} };
   }
   const serversToRunOutside = {};
   for (const [name, server] of Object.entries(config.mcpServers ?? {})) {
     const howToRunOutside = await howToRunServerOutside(name, server, context);
     if (howToRunOutside === undefined) {
-      log(`kept the server ${name} in the dev container`);
+      log`kept the server ${name} in the dev container`;
     } else {
       serversToRunOutside[name] = howToRunOutside;
       config.mcpServers[name] = { command: "sh", args: ["-c", bridgeScript, "bridge", callFolderName, name] };

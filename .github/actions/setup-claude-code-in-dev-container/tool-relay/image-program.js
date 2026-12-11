@@ -347,11 +347,9 @@ async function fetchAndCacheProgram(parsedReference, reference, folder, imageFol
 
   const { cachedRecord, cachedByThisCall } = cacheProgram(folder, imageFolder, file.data, record);
   if (cachedByThisCall) {
-    log(
-      `fetched the program of ${reference} for linux/${runnerArchitecture}: the manifest ${digest}, the config and ` +
-        `${file.checkedLayers} layer(s) matched their sha256; ${programPath} (${file.data.length} bytes, a static ` +
-        `ELF program, from the layer ${file.layer}) is cached for the job`,
-    );
+    log`fetched the program of ${reference} for the platform ${`linux/${runnerArchitecture}`}: the manifest ${digest}, \
+the config and ${file.checkedLayers} layer(s) matched their sha256; ${programPath} (${file.data.length} bytes, a \
+static ELF program, from the layer ${file.layer}) is cached for the job`;
   }
   return cachedRecord;
 }
@@ -363,7 +361,7 @@ async function fetchImageProgram(reference, folder, command, log) {
   const imageFolder = path.join(folder, referenceHash.slice(0, 32));
   let cachedRecord = readCachedRecord(imageFolder);
   if (cachedRecord) {
-    log(`used the program of ${reference} that an earlier call cached (manifest ${cachedRecord.manifestDigest})`);
+    log`used the program of ${reference} that an earlier call cached (manifest ${cachedRecord.manifestDigest})`;
   } else {
     cachedRecord = await fetchAndCacheProgram(parsedReference, reference, folder, imageFolder, log);
   }

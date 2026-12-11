@@ -142,7 +142,13 @@ jobs:
           TOOL_RELAY_LOG_PATH: ${{ steps.claude-code.outputs.tool-relay-log-path }}
         run: |
           if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
+            token=$(od --address-radix=n --read-bytes=16 --format=x8 /dev/urandom | tr --delete ' \n')
+            echo "::stop-commands::$token"
             cat "$TOOL_RELAY_LOG_PATH"
+            if [[ -n $(tail --bytes 1 "$TOOL_RELAY_LOG_PATH") ]]; then
+              echo
+            fi
+            echo "::$token::"
           fi
 
   report-failure-in-claude-comment:

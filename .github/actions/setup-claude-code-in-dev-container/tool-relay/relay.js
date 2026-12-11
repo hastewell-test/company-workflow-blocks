@@ -8,6 +8,7 @@ const { permissionRulesOf, permissionsOfServer } = require("./tool-permissions.j
 const { connectToolServerToBridge } = require("./tool-server-connection.js");
 const { secretVariablesIn, nameOfSecretIn } = require("../secret-detection/secret-detection.js");
 const { forEachLine } = require("./tool-protocol-messages.js");
+const { logWritingTo } = require("./log-entries.js");
 
 const [devContainersToolPath, containerId, containerWorkspaceFolder] = process.argv.slice(3);
 const callFolder = path.resolve(process.argv[2]);
@@ -20,7 +21,8 @@ const callFolderName = path.basename(callFolder);
 const devContainer = new DevContainer(devContainersToolPath, containerId);
 const serverProcesses = new Set();
 const mostStartsPerServer = 8;
-const log = (text) => console.log(`${new Date().toISOString()} ${text}`);
+const writeLogEntry = (entry) => console.log(`${new Date().toISOString()} ${entry}`);
+const log = logWritingTo(writeLogEntry);
 
 function readClaudeCodeArguments() {
   return fs.readFileSync(path.join(callFolder, "claude-code-arguments"), "utf8").split("\0").slice(0, -1);
@@ -66,19 +68,19 @@ function endRefusedBridge(name, instance) {
 function startServerForAnnouncement(line, startCounts, serversToRunOutside, permissionRules) {
   const [name, instance] = line.split(" ");
   if (!Object.hasOwn(serversToRunOutside, name) || !/^[0-9a-f]{16}$/.test(instance ?? "")) {
-    log("ignored an announcement that names no relayed server");
+    log`ignored an announcement that names no relayed server`;
     return;
   }
   startCounts[name] = (startCounts[name] ?? 0) + 1;
   if (startCounts[name] > mostStartsPerServer) {
-    log(`refused to start the server ${name} again (start ${startCounts[name]})`);
+    log`refused to start the server ${name} again (start ${startCounts[name]})`;
     endRefusedBridge(name, instance);
     return;
   }
-  log(`started the server ${name} (start ${startCounts[name]})`);
+  log`started the server ${name} (start ${startCounts[name]})`;
   connectToolServerToBridge({
     name, instance, server: serversToRunOutside[name], callFolderName, callFolder, devContainer,
-    containerWorkspaceFolder, variableNamePatterns, serverProcesses, log,
+    containerWorkspaceFolder, variableNamePatterns, serverProcesses, writeLogEntry,
     permissions: permissionsOfServer(permissionRules, name),
   });
 }
@@ -129,7 +131,7 @@ async function relayToolServers(howToRunServerOutside) {
 
 function runToolRelay(howToRunServerOutside) {
   relayToolServers(howToRunServerOutside).catch((error) => {
-    log(error.message);
+    log`stopped, because of the error ${error.message}`;
     stopScriptsAndServers();
     process.exit(1);
   });

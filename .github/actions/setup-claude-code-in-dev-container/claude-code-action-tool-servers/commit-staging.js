@@ -91,7 +91,7 @@ class CommitStaging {
     );
     this.writeStagedFiles(lookedUp.files, stagedPaths, includeContent);
     this.prepareParentsOfStagedPaths(lookedUp.files, stagedPaths);
-    this.log(`staged ${givenPaths.length} path(s) for ${tool}`);
+    this.log`staged ${givenPaths.length} path(s) for ${tool}`;
     return { pathsRelativeToRepository: inRepository.pathsRelativeToRepository };
   }
 
@@ -113,7 +113,7 @@ class CommitStaging {
       staged = { error: `the files could not be staged (${stagingError.code ?? stagingError.message})` };
     }
     if (staged.error) {
-      this.log(`refused ${tool}: ${staged.error}`);
+      this.log`refused ${tool}, because ${staged.error}`;
       return { answerForClient: toolErrorAnswer(message.id, staged.error) };
     }
     if (message.id !== undefined && message.id !== null) {
@@ -134,7 +134,7 @@ class CommitStaging {
 
   stopWaitingForCancelledToolCall(id) {
     if (this.toolCallInProgress && id === this.toolCallInProgress.id) {
-      this.log("stopped waiting for a cancelled tool call");
+      this.log`stopped waiting for a cancelled tool call`;
       this.stopWaitingForToolCallInProgress();
     }
   }

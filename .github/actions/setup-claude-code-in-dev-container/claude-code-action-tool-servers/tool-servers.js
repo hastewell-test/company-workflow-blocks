@@ -49,7 +49,7 @@ async function howToRunGithubServerOutside(name, server, args, fetchedToolServer
     const value = Object.hasOwn(server.env ?? {}, variable) ? server.env[variable] : process.env[variable];
     if (value !== undefined) env[variable] = String(value);
   }
-  log(`moved the server ${name} out of the dev container, as the program of ${dockerRun.image}`);
+  log`moved the server ${name} out of the dev container, as the program of ${dockerRun.image}`;
   return {
     kind: "github-mcp-server",
     command: fetchedProgram.programPath,
@@ -76,7 +76,7 @@ function howToRunClaudeCodeActionServerOutside(name, server, args, log) {
       `Claude Code Action no longer gives it the setting ${replacedVariable}, which the relay replaces`,
     );
   }
-  log(`moved the server ${name} out of the dev container`);
+  log`moved the server ${name} out of the dev container`;
   return {
     kind, command: server.command, args, env: server.env ?? {}, onlyOwnEnv: false,
     Interceptor: toolServersOfClaudeCodeAction[kind],

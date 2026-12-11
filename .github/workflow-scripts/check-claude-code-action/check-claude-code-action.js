@@ -170,7 +170,7 @@ function connectThroughRelay(name, server, permissionRules, devContainer, server
   });
   connectToolServerToBridge({
     name, instance: "0123456789abcdef", server, callFolderName: path.basename(scratchFolder), callFolder: scratchFolder,
-    devContainer, containerWorkspaceFolder, variableNamePatterns, serverProcesses, log: () => {},
+    devContainer, containerWorkspaceFolder, variableNamePatterns, serverProcesses, writeLogEntry: () => {},
     permissions: permissionsOfServer(permissionRules, name),
   });
   let nextId = 1;

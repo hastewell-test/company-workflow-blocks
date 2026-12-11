@@ -208,7 +208,6 @@ claude_code_arguments_name_tool_servers() {
 start_tool_relay() {
   call_folder=$(mktemp --directory "$wrapper_folder/call.XXXXXX")
   printf '%s\0' "${claude_code_arguments[@]}" > "$call_folder/claude-code-arguments"
-  tool_relay_log_size=$(stat --format %s "$tool_relay_log_path" 2> /dev/null || echo 0)
   "$bun_path" "$tool_relay_path" "$call_folder" "$dev_containers_tool_path" "$container_id" \
     "$container_workspace_folder" "$wrapper_folder/tool-server-programs" "$names_of_secret_variables" \
     "$names_of_variables_for_claude_code" < /dev/null >> "$tool_relay_log_path" 2>&1 &
@@ -240,8 +239,8 @@ send_environment_into_dev_container() {
 wait_for_tool_relay() {
   until [[ -e $call_folder/tool-relay-ready ]]; do
     if ! kill -0 "$tool_relay_process_id" 2> /dev/null && [[ ! -e $call_folder/tool-relay-ready ]]; then
-      echo "Could not start Claude Code, because the tool relay ended before it was ready:" >&2
-      tail --bytes "+$(( tool_relay_log_size + 1 ))" "$tool_relay_log_path" >&2
+      echo "Could not start Claude Code, because the tool relay ended before it was ready" \
+        "(its log: $tool_relay_log_path)." >&2
       exit 1
     fi
     sleep 0.1
