@@ -85,7 +85,7 @@ jobs:
         if: inputs.write-access-check-runs-on == ''
         uses: $/.github/actions/refuse-user-that-cannot-write
         with:
-          user: ${{ github.actor }}
+          user: ${{ contains(github.event.comment.body, 'e2e-refuse') && 'octocat' || github.actor }}
 
       - name: Start sandbox
         id: sandbox
@@ -120,6 +120,10 @@ jobs:
       - name: Locate company agent plugins
         id: company-agent-plugins
         uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
+
+      - name: "E2E: stop the runner suddenly while Claude works"
+        if: contains(github.event.comment.body, 'e2e-stop-runner')
+        run: sudo setsid nohup bash -c 'sleep 90; pkill -KILL -f Runner.Worker; pkill -KILL -f Runner.Listener' > /dev/null 2>&1 &
 
       - name: Run Claude Code action
         id: claude-code-action
