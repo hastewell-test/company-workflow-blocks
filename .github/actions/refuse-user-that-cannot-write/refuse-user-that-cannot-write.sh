@@ -9,7 +9,7 @@ ask_github_for_permission() {
     curl --silent --show-error --max-time 60 --retry 3 --retry-max-time 60 --globoff --config - \
       --output "$answer_file" --write-out '%{http_code}' \
       --header "Accept: application/vnd.github+json" \
-      "$GITHUB_API_URL/repos/$REPOSITORY/collaborators/$USER_LOGIN/permission" \
+      "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/collaborators/$USER_LOGIN/permission" \
       <<< "header = \"Authorization: Bearer $TOKEN\""
   )
   if [[ $status == 200 ]]; then
@@ -23,12 +23,7 @@ ask_github_for_permission() {
 }
 
 ask_github_for_permission
-if [[ $permission == admin || $permission == write ]]; then
-  echo "can-write=true" >> "$GITHUB_OUTPUT"
-else
-  echo "can-write=false" >> "$GITHUB_OUTPUT"
-  if [[ $FAIL_WHEN_USER_CANNOT_WRITE == true ]]; then
-    echo "::error::Actor does not have write permissions to the repository"
-    exit 1
-  fi
+if [[ $permission != admin && $permission != write ]]; then
+  echo "::error::Actor does not have write permissions to the repository"
+  exit 1
 fi

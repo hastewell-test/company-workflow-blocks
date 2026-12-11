@@ -47,10 +47,9 @@ jobs:
       contents: read
     steps:
       - name: Refuse actor that cannot write
-        uses: $/.github/actions/check-if-user-can-write
+        uses: $/.github/actions/refuse-user-that-cannot-write
         with:
           user: ${{ github.actor }}
-          fail-when-user-cannot-write: true
 
   claude:
     needs: check-actor-can-write
@@ -82,15 +81,14 @@ jobs:
     steps:
       - name: Refuse actor that cannot write
         if: inputs.write-access-check-runs-on == ''
-        uses: $/.github/actions/check-if-user-can-write
+        uses: $/.github/actions/refuse-user-that-cannot-write
         with:
           user: ${{ github.actor }}
-          fail-when-user-cannot-write: true
 
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@c3f4ec2aa6e84b80cb7029eaecc7e0105f13093a
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@0c00c3c87fab1aa9741b9880e9b34ef02c944f48
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 

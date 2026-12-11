@@ -67,7 +67,7 @@ async function howToRunGithubServerOutside(name, server, args, log) {
   }
   await pullImageOnRunner(name, dockerRun.image, { ...process.env, ...serverEnv }, log);
   log`moved the server ${name} out of the dev container, as the docker run of ${dockerRun.image} on the runner`;
-  return { kind: "github-mcp-server", command: server.command, args, env: serverEnv, Interceptor: null };
+  return { command: server.command, args, env: serverEnv, Interceptor: null };
 }
 
 function howToRunClaudeCodeActionServerOutside(name, server, args, log) {
@@ -87,9 +87,7 @@ function howToRunClaudeCodeActionServerOutside(name, server, args, log) {
     );
   }
   log`moved the server ${name} out of the dev container`;
-  return {
-    kind, command: server.command, args, env: server.env ?? {}, Interceptor: toolServersOfClaudeCodeAction[kind],
-  };
+  return { command: server.command, args, env: server.env ?? {}, Interceptor: toolServersOfClaudeCodeAction[kind] };
 }
 
 async function howToRunServerOutside(name, server, { log }) {

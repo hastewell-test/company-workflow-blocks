@@ -1,0 +1,17 @@
+name: Refuse user that cannot write
+description: >-
+  Fails when a user has no write access to the repository of the workflow run. Fails also when GitHub does not answer.
+
+inputs:
+  user:
+    description: The login of the user.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        USER_LOGIN: ${{ inputs.user }}
+        TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/refuse-user-that-cannot-write.sh"

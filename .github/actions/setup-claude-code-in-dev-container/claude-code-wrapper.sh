@@ -11,7 +11,6 @@ claude_code_version=$(< "$wrapper_folder/claude-code-version")
 build_image_with_claude_code_path=$wrapper_folder/image-with-claude-code/build-image-with-claude-code.sh
 built_image_path=$wrapper_folder/image-with-claude-code.json
 home_folder_made_path=$wrapper_folder/home-folder-made
-bun_path=$(< "$wrapper_folder/bun-path")
 tool_relay_path=$wrapper_folder/claude-code-action-tool-servers/claude-code-action-tool-relay.js
 secret_check_path=$wrapper_folder/secret-detection/fail-if-text-holds-secret.js
 tool_relay_log_path=$(< "$wrapper_folder/tool-relay-log-path")
@@ -39,7 +38,7 @@ copy_files_into_dev_container() {
 
 fail_if_text_holds_secret() {
   local text_description=$1
-  "$bun_path" "$secret_check_path" "$text_description" "$names_of_secret_variables" \
+  bun "$secret_check_path" "$text_description" "$names_of_secret_variables" \
     "$names_of_variables_for_claude_code" 2>&"$wrapper_error_output"
 }
 
@@ -209,7 +208,7 @@ claude_code_arguments_name_tool_servers() {
 start_tool_relay() {
   call_folder=$(mktemp --directory "$wrapper_folder/call.XXXXXX")
   printf '%s\0' "${claude_code_arguments[@]}" > "$call_folder/claude-code-arguments"
-  "$bun_path" "$tool_relay_path" "$call_folder" "$dev_containers_tool_path" "$container_id" \
+  bun "$tool_relay_path" "$call_folder" "$dev_containers_tool_path" "$container_id" \
     "$container_workspace_folder" "$names_of_secret_variables" "$names_of_variables_for_claude_code" \
     < /dev/null >> "$tool_relay_log_path" 2>&1 {wrapper_error_output}>&- &
   tool_relay_process_id=$!

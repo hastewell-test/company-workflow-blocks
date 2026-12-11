@@ -19,7 +19,6 @@ write_settings_of_wrapper() {
   echo "$DOCKER_PATH" > "$wrapper_folder/docker-path"
   echo "$DEV_CONTAINER_IMAGE" > "$wrapper_folder/dev-container-image"
   echo "$CLAUDE_CODE_VERSION" > "$wrapper_folder/claude-code-version"
-  echo "$BUN_PATH" > "$wrapper_folder/bun-path"
   echo "$tool_relay_log_path" > "$wrapper_folder/tool-relay-log-path"
   echo "$dev_container_error_output_path" > "$wrapper_folder/dev-container-error-output-path"
   touch "$wrapper_folder/time-of-last-picture-copy"

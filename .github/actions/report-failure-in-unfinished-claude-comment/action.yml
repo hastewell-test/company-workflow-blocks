@@ -15,9 +15,6 @@ inputs:
       The path of a folder that holds the code of Claude Code Action, at the commit that the workflow run uses, and its
       installed packages.
     required: true
-  token:
-    description: The token for the requests to GitHub. The default is the token of the workflow run.
-    default: ${{ github.token }}
 
 runs:
   using: composite
@@ -25,5 +22,5 @@ runs:
     - shell: bash
       env:
         CLAUDE_CODE_ACTION_PATH: ${{ inputs.claude-code-action-path }}
-        GITHUB_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: bash "$GITHUB_ACTION_PATH/report-failure-in-unfinished-claude-comment.sh"
