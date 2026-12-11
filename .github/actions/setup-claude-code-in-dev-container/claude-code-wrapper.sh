@@ -210,8 +210,8 @@ start_tool_relay() {
   call_folder=$(mktemp --directory "$wrapper_folder/call.XXXXXX")
   printf '%s\0' "${claude_code_arguments[@]}" > "$call_folder/claude-code-arguments"
   "$bun_path" "$tool_relay_path" "$call_folder" "$dev_containers_tool_path" "$container_id" \
-    "$container_workspace_folder" "$wrapper_folder/tool-server-programs" "$names_of_secret_variables" \
-    "$names_of_variables_for_claude_code" < /dev/null >> "$tool_relay_log_path" 2>&1 {wrapper_error_output}>&- &
+    "$container_workspace_folder" "$names_of_secret_variables" "$names_of_variables_for_claude_code" \
+    < /dev/null >> "$tool_relay_log_path" 2>&1 {wrapper_error_output}>&- &
   tool_relay_process_id=$!
 }
 

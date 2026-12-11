@@ -1,6 +1,6 @@
 "use strict";
 const path = require("path");
-const { fetchImageProgram } = require("../tool-relay/image-program.js");
+const { execFile } = require("child_process");
 const { CommitStaging } = require("./commit-staging.js");
 const { JobLogDelivery } = require("./job-log-delivery.js");
 
@@ -16,6 +16,9 @@ const toolServersOfClaudeCodeAction = {
 
 const toolServerError = (name, reason) => new Error(`could not relay the tool server ${name}, because ${reason}`);
 
+const longestImagePullMs = 90 * 1000;
+const longestShownReasonLength = 500;
+
 function parseDockerRun(args) {
   if (args[0] !== "run") return { error: "its docker command is not run" };
   const variableNames = [];
@@ -29,35 +32,42 @@ function parseDockerRun(args) {
     return { error: `its docker run has the option ${args[index].split("=")[0]}, which the relay does not follow` };
   }
   if (index >= args.length) return { error: "its docker run names no image" };
-  return { image: args[index], variableNames, command: index + 1 < args.length ? args.slice(index + 1) : null };
+  return { image: args[index], variableNames };
 }
 
-async function howToRunGithubServerOutside(name, server, args, fetchedToolServerProgramsFolder, log) {
+function runDocker(args, env) {
+  return new Promise((resolve) => {
+    execFile("docker", args, { env, timeout: longestImagePullMs }, (error, stdout, stderr) => {
+      const reason = error?.killed
+        ? `it did not finish within ${longestImagePullMs / 1000} s`
+        : (stderr.trim().split("\n").at(-1) || error?.message || "").slice(0, longestShownReasonLength);
+      resolve({ ok: !error, output: stdout.trim(), reason });
+    });
+  });
+}
+
+async function pullImageOnRunner(name, image, env, log) {
+  const pull = await runDocker(["pull", "--quiet", image], env);
+  if (!pull.ok) throw toolServerError(name, `its image ${image} could not be pulled (${pull.reason})`);
+  const inspect = await runDocker(["image", "inspect", "--format", "{{.Id}}", image], env);
+  if (!inspect.ok) throw toolServerError(name, `its pulled image ${image} could not be read (${inspect.reason})`);
+  log`pulled the image ${image} (${inspect.output}) on the runner's Docker`;
+}
+
+async function howToRunGithubServerOutside(name, server, args, log) {
   const dockerRun = parseDockerRun(args);
   if (dockerRun.error) throw toolServerError(name, dockerRun.error);
   if (!githubServerImage.test(dockerRun.image)) {
     throw toolServerError(name, `its image ${dockerRun.image} is not the tool server image of GitHub`);
   }
-  let fetchedProgram;
-  try {
-    fetchedProgram = await fetchImageProgram(dockerRun.image, fetchedToolServerProgramsFolder, dockerRun.command, log);
-  } catch (error) {
-    throw toolServerError(name, `the program of ${dockerRun.image} could not be fetched (${error.message})`);
+  const serverEnv = server.env ?? {};
+  const unnamedVariable = Object.keys(serverEnv).find((variable) => !dockerRun.variableNames.includes(variable));
+  if (unnamedVariable !== undefined) {
+    throw toolServerError(name, `it sets ${unnamedVariable} for docker, which its docker run does not pass on`);
   }
-  const env = {};
-  for (const variable of dockerRun.variableNames) {
-    const value = Object.hasOwn(server.env ?? {}, variable) ? server.env[variable] : process.env[variable];
-    if (value !== undefined) env[variable] = String(value);
-  }
-  log`moved the server ${name} out of the dev container, as the program of ${dockerRun.image}`;
-  return {
-    kind: "github-mcp-server",
-    command: fetchedProgram.programPath,
-    args: fetchedProgram.args,
-    env,
-    onlyOwnEnv: true,
-    Interceptor: null,
-  };
+  await pullImageOnRunner(name, dockerRun.image, { ...process.env, ...serverEnv }, log);
+  log`moved the server ${name} out of the dev container, as the docker run of ${dockerRun.image} on the runner`;
+  return { kind: "github-mcp-server", command: server.command, args, env: serverEnv, Interceptor: null };
 }
 
 function howToRunClaudeCodeActionServerOutside(name, server, args, log) {
@@ -78,12 +88,11 @@ function howToRunClaudeCodeActionServerOutside(name, server, args, log) {
   }
   log`moved the server ${name} out of the dev container`;
   return {
-    kind, command: server.command, args, env: server.env ?? {}, onlyOwnEnv: false,
-    Interceptor: toolServersOfClaudeCodeAction[kind],
+    kind, command: server.command, args, env: server.env ?? {}, Interceptor: toolServersOfClaudeCodeAction[kind],
   };
 }
 
-async function howToRunServerOutside(name, server, { fetchedToolServerProgramsFolder, log }) {
+async function howToRunServerOutside(name, server, { log }) {
   if (!process.env.GITHUB_ACTION_PATH) {
     throw new Error(
       "could not relay the tool servers, because GITHUB_ACTION_PATH is not set, " +
@@ -99,7 +108,7 @@ async function howToRunServerOutside(name, server, { fetchedToolServerProgramsFo
   if (!isGithubServer && !isOfClaudeCodeAction) return undefined;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) throw toolServerError(name, "its name cannot be used in a path");
   return isGithubServer
-    ? howToRunGithubServerOutside(name, server, args, fetchedToolServerProgramsFolder, log)
+    ? howToRunGithubServerOutside(name, server, args, log)
     : howToRunClaudeCodeActionServerOutside(name, server, args, log);
 }
 

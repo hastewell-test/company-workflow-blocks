@@ -51,7 +51,7 @@ function connectToolServerToBridge({
   const interceptor = Interceptor
     ? new Interceptor({ parentFolder: callFolder, devContainer, containerWorkspaceFolder, secrets, log })
     : null;
-  const env = { ...(server.onlyOwnEnv ? {} : process.env), ...server.env, ...interceptor?.variablesForServer() };
+  const env = { ...process.env, ...server.env, ...interceptor?.variablesForServer() };
   const pipes = `${callFolderName}/${name}.${instance}`;
 
   const serverProcess = spawn(server.command, server.args, {

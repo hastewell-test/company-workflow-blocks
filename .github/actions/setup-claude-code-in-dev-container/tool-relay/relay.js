@@ -12,10 +12,9 @@ const { logWritingTo } = require("./log-entries.js");
 
 const [devContainersToolPath, containerId, containerWorkspaceFolder] = process.argv.slice(3);
 const callFolder = path.resolve(process.argv[2]);
-const fetchedToolServerProgramsFolder = path.resolve(process.argv[6]);
 const variableNamePatterns = {
-  namesOfSecretVariables: new RegExp(process.argv[7]),
-  namesOfVariablesForClaudeCode: new RegExp(process.argv[8]),
+  namesOfSecretVariables: new RegExp(process.argv[6]),
+  namesOfVariablesForClaudeCode: new RegExp(process.argv[7]),
 };
 const callFolderName = path.basename(callFolder);
 const devContainer = new DevContainer(devContainersToolPath, containerId);
@@ -31,9 +30,7 @@ function readClaudeCodeArguments() {
 async function bridgeToolServersInArguments(args, howToRunServerOutside) {
   const serversToRunOutside = {};
   const bridge = async (configTextOrPath) => {
-    const bridged = await bridgeToolServers(
-      configTextOrPath, callFolderName, howToRunServerOutside, { fetchedToolServerProgramsFolder, log },
-    );
+    const bridged = await bridgeToolServers(configTextOrPath, callFolderName, howToRunServerOutside, { log });
     Object.assign(serversToRunOutside, bridged.serversToRunOutside);
     return bridged.configText;
   };

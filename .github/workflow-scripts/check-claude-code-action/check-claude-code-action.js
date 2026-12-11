@@ -284,7 +284,7 @@ async function main() {
     await check(`The relay takes the tool server ${name} out of the dev container`, async () => {
       const bridged = await bridgeToolServers(
         JSON.stringify({ mcpServers: { [name]: server } }), path.basename(scratchFolder), howToRunServerOutside,
-        { fetchedToolServerProgramsFolder: path.join(scratchFolder, "programs"), log: () => {} },
+        { log: () => {} },
       );
       expect(Object.hasOwn(bridged.serversToRunOutside, name), "the relay would leave it in the dev container");
       serversToRunOutside[name] = bridged.serversToRunOutside[name];
@@ -324,7 +324,7 @@ async function main() {
     );
   });
 
-  await check("GitHub's tool server starts from its fetched program and offers only the allowed tools", async () => {
+  await check("GitHub's tool server starts as the action's docker run and offers only the allowed tools", async () => {
     const devContainer = new FakeDevContainer(workspaceFolder);
     const client = connectThroughRelay(
       "github", serversToRunOutside.github, permissionRules, devContainer, serverProcesses,
