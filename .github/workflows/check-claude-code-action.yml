@@ -27,14 +27,14 @@ jobs:
         run: bash .github/workflow-scripts/check-claude-code-action/find-pinned-commit.sh
 
       - name: Set up the code of Claude Code Action
-        id: claude-code-action
+        id: claude-code-action-code
         uses: ./.github/actions/setup-claude-code-action-code
         with:
           commit: ${{ steps.pinned-commit.outputs.commit }}
 
       - name: Check Claude Code Action against the wrapper, the tool relay and the failure report
         env:
-          CLAUDE_CODE_ACTION_PATH: ${{ steps.claude-code-action.outputs.folder-path }}
+          CLAUDE_CODE_ACTION_PATH: ${{ steps.claude-code-action-code.outputs.folder-path }}
         run: bun .github/workflow-scripts/check-claude-code-action/check-claude-code-action.js "$CLAUDE_CODE_ACTION_PATH"
 
       - name: Find the pinned version of Claude Code

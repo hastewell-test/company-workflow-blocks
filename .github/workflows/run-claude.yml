@@ -78,6 +78,8 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+    outputs:
+      claude-code-action-outcome: ${{ steps.claude-code-action.outcome }}
     steps:
       - name: Refuse actor that cannot write
         if: inputs.write-access-check-runs-on == ''
@@ -120,6 +122,7 @@ jobs:
         uses: hastewell-test/company-agent-plugins/.github/actions/locate-company-agent-plugins@92423b597c2a57f78507aaaad967343434d01d27
 
       - name: Run Claude Code action
+        id: claude-code-action
         uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1.0.276
         with:
           trigger_phrase: ${{ inputs.trigger-phrase }}
@@ -158,7 +161,12 @@ jobs:
 
   report-failure-in-claude-comment:
     needs: claude
-    if: always() && (needs.claude.result == 'failure' || needs.claude.result == 'cancelled')
+    if: |
+      always() && (
+        needs.claude.result == 'failure' ||
+        needs.claude.result == 'cancelled'
+      ) &&
+      needs.claude.outputs.claude-code-action-outcome != 'skipped'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -166,7 +174,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Set up the code of Claude Code Action
-        id: claude-code-action
+        id: claude-code-action-code
         uses: $/.github/actions/setup-claude-code-action-code
         with:
           commit: f3b070c88125d33dbae5653df5f143101d4ea9dc # anthropics/claude-code-action v1.0.276
@@ -174,4 +182,4 @@ jobs:
       - name: Report the failure in Claude's unfinished comment
         uses: $/.github/actions/report-failure-in-unfinished-claude-comment
         with:
-          claude-code-action-path: ${{ steps.claude-code-action.outputs.folder-path }}
+          claude-code-action-path: ${{ steps.claude-code-action-code.outputs.folder-path }}
