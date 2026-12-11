@@ -90,7 +90,7 @@ jobs:
       - name: Start sandbox
         id: sandbox
         if: inputs.dev-container-image != ''
-        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@0c00c3c87fab1aa9741b9880e9b34ef02c944f48
+        uses: hastewell-test/company-self-hosted-runners/.github/actions/start-sandbox@1a5bc64fc62a65ad6046379f50d752623db493d1
         with:
           keep-images: ${{ inputs.keep-sandbox-images }}
 
@@ -103,8 +103,9 @@ jobs:
         uses: $/.github/actions/setup-dev-container-in-sandbox
         with:
           sandbox-docker-path: ${{ steps.sandbox.outputs.sandbox-docker-path }}
-          copy-working-directory-into-sandbox-path: >-
-            ${{ steps.sandbox.outputs.copy-working-directory-into-sandbox-path }}
+          bring-working-directory-into-sandbox-volume-path: >-
+            ${{ steps.sandbox.outputs.bring-working-directory-into-sandbox-volume-path }}
+          git-config-without-credentials-path: ${{ steps.sandbox.outputs.git-config-without-credentials-path }}
 
       - name: Set up Claude Code in dev container
         id: claude-code

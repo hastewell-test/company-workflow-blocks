@@ -1,18 +1,25 @@
 name: Set up dev container in sandbox
 description: >-
   Makes commands that run a dev container in a sandbox's Docker: a Dev Containers tool wrapper, which is called like
-  the Dev Containers tool itself, and a command that starts the dev container from a given image. The start copies the
-  working directory into the sandbox first. A dev container definition in the working directory is not used.
+  the Dev Containers tool itself, and a command that starts the dev container from a given image and keeps its
+  workspace and the runner user's Git configuration up to date at every call. The workspace is a volume of the
+  sandbox's Docker that holds the working directory. A dev container definition in the working directory is not used.
 
 inputs:
   sandbox-docker-path:
     description: The path of a command that runs the sandbox's Docker and is called like docker itself.
     required: true
-  copy-working-directory-into-sandbox-path:
+  bring-working-directory-into-sandbox-volume-path:
     description: >-
-      The path of a command that copies its working directory into the sandbox, to the same path, without the
-      credentials that Git configuration files hold in URLs and extra headers. It takes the owner of the copied files
-      as a user ID and a group ID, such as 1000:1000, as the containers of the sandbox's Docker see them.
+      The path of a command that brings its working directory into a volume of the sandbox's Docker. It takes the
+      volume's name and the owner of the files it writes as a user ID and a group ID, such as 1000:1000, as the
+      containers of the sandbox's Docker see them. Its first call for a volume copies the whole working directory, and
+      each later call brings in what changed in the working directory since the previous call.
+    required: true
+  git-config-without-credentials-path:
+    description: >-
+      The path of a command that reads Git configuration in the format of Git's configuration files and writes it
+      without the credentials that it holds in URLs and extra headers.
     required: true
 
 outputs:
@@ -24,15 +31,25 @@ outputs:
   dev-containers-tool-path:
     description: >-
       The path of the Dev Containers tool wrapper, which runs the Dev Containers tool in the sandbox and is called like
-      the Dev Containers tool itself. The working directory of a call has to exist in the sandbox at the same path.
+      the Dev Containers tool itself. The tool sees the dev container's workspace volume at the working directory of
+      the call.
     value: ${{ steps.setup.outputs.dev-containers-tool-path }}
   start-dev-container-path:
     description: >-
       The path of a command that starts the dev container on its first call and outputs the started dev container as
       JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the image that the dev
-      container is made from. The first call copies its working directory into the sandbox with the
-      copy-working-directory-into-sandbox command, giving the files to the Dev Containers tool's user, and that working
-      directory becomes the dev container's workspace. The sandbox's Docker pulls the image when it lacks it.
+      container is made from, and then, optionally, a command with its arguments that reads Git configuration on its
+      standard input and fails when that configuration must not reach the dev container. The first call brings its
+      working directory into a new volume of the sandbox's Docker with the bring-working-directory-into-sandbox-volume
+      command, giving the files to the Dev Containers tool's user, and the volume becomes the dev container's workspace
+      at /workspaces/ followed by the working directory's name. The workspace is then given to the dev container
+      user's user ID and group ID, the lifecycle commands of the image run, and the dev container user's home folder is
+      made when it is missing. Every later call first brings the working directory's changes into the workspace as
+      that user. Every call then applies to the dev container user's global Git configuration the entries of the
+      runner user's global Git configuration that were added or removed since the previous call, the first call since
+      this action ran: as Git in the working directory reads them, with included files followed, without credentials,
+      and checked by the given command. A dev container without Git gets none. Calls wait for each other. The
+      sandbox's Docker pulls the image when it lacks it.
     value: ${{ steps.setup.outputs.start-dev-container-path }}
 
 runs:
@@ -42,7 +59,8 @@ runs:
       shell: bash
       env:
         SANDBOX_DOCKER_PATH: ${{ inputs.sandbox-docker-path }}
-        COPY_WORKING_DIRECTORY_INTO_SANDBOX_PATH: ${{ inputs.copy-working-directory-into-sandbox-path }}
+        BRING_WORKING_DIRECTORY_INTO_SANDBOX_VOLUME_PATH: ${{ inputs.bring-working-directory-into-sandbox-volume-path }}
+        GIT_CONFIG_WITHOUT_CREDENTIALS_PATH: ${{ inputs.git-config-without-credentials-path }}
         DEV_CONTAINERS_TOOL_IMAGE: >-
           ghcr.io/hastewell-test/dev-containers-tool:0.90.0-alpine3.22.8@sha256:5e117c7b6caf13fbbf9e2658db02a665b4f2f6c9d838a8d65c63f4353f84d91d
       run: bash "$GITHUB_ACTION_PATH/setup-dev-container-in-sandbox.sh"

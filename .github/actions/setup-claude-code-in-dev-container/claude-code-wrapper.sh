@@ -10,7 +10,6 @@ dev_container_image=$(< "$wrapper_folder/dev-container-image")
 claude_code_version=$(< "$wrapper_folder/claude-code-version")
 build_image_with_claude_code_path=$wrapper_folder/image-with-claude-code/build-image-with-claude-code.sh
 built_image_path=$wrapper_folder/image-with-claude-code.json
-home_folder_made_path=$wrapper_folder/home-folder-made
 tool_relay_path=$wrapper_folder/claude-code-action-tool-servers/claude-code-action-tool-relay.js
 secret_check_path=$wrapper_folder/secret-detection/fail-if-text-holds-secret.js
 tool_relay_log_path=$(< "$wrapper_folder/tool-relay-log-path")
@@ -55,24 +54,14 @@ build_image_with_claude_code_or_read_it() {
 
 start_dev_container_or_read_it() {
   local dev_container
-  dev_container=$("$start_dev_container_path" "$built_image" < /dev/null)
+  dev_container=$(
+    "$start_dev_container_path" "$built_image" \
+      bun "$secret_check_path" "the Git configuration of the runner user" "$names_of_secret_variables" \
+      "$names_of_variables_for_claude_code" < /dev/null
+  )
   container_id=$(jq --raw-output .containerId <<< "$dev_container")
   container_user=$(jq --raw-output .remoteUser <<< "$dev_container")
   container_workspace_folder=$(jq --raw-output .remoteWorkspaceFolder <<< "$dev_container")
-}
-
-make_home_folder_of_dev_container_user_if_missing() {
-  local home_folder
-  if [[ -e $home_folder_made_path ]]; then
-    return
-  fi
-  home_folder=$(run_in_dev_container sh -c 'printf "%s\n" "$HOME"' < /dev/null)
-  run_as_root_in_dev_container sh -c '
-    if [ -n "$1" ] && [ ! -e "$1" ]; then
-      mkdir -p "$1" && chown "$(id -u "$2"):$(id -g "$2")" "$1"
-    fi
-  ' sh "$home_folder" "$container_user"
-  touch "$home_folder_made_path"
 }
 
 copy_new_pictures_into_dev_container() {
@@ -309,7 +298,6 @@ keep_error_output_of_dev_container_apart
 trap end_wrapper EXIT
 build_image_with_claude_code_or_read_it
 start_dev_container_or_read_it
-make_home_folder_of_dev_container_user_if_missing
 copy_new_pictures_into_dev_container
 make_added_plugin_marketplace_reachable_in_dev_container
 send_changed_claude_code_settings_into_dev_container

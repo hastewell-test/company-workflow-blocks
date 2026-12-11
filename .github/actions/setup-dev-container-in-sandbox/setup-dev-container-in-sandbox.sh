@@ -18,14 +18,18 @@ use_pulled_image_or_build_it() {
 
 install_commands() {
   local command
-  for command in devcontainer start-dev-container; do
+  for command in devcontainer start-dev-container git-config-of-runner-user; do
     install --mode 755 "$GITHUB_ACTION_PATH/commands/$command.sh" "$commands_folder/$command"
   done
 }
 
 write_settings_of_commands() {
   echo "$SANDBOX_DOCKER_PATH" > "$commands_folder/sandbox-docker-path"
-  echo "$COPY_WORKING_DIRECTORY_INTO_SANDBOX_PATH" > "$commands_folder/copy-working-directory-into-sandbox-path"
+  echo "$BRING_WORKING_DIRECTORY_INTO_SANDBOX_VOLUME_PATH" \
+    > "$commands_folder/bring-working-directory-into-sandbox-volume-path"
+  echo "$GIT_CONFIG_WITHOUT_CREDENTIALS_PATH" > "$commands_folder/git-config-without-credentials-path"
+  echo "workspace-of-${commands_folder##*/}" > "$commands_folder/workspace-volume"
+  "$commands_folder/git-config-of-runner-user" > "$commands_folder/git-config-brought-into-dev-container"
   echo "$DEV_CONTAINERS_TOOL_IMAGE" > "$commands_folder/dev-containers-tool-image"
   sandbox_docker run --rm --entrypoint sh "$DEV_CONTAINERS_TOOL_IMAGE" -c 'echo "$(id -u):$(id -g)"' \
     > "$commands_folder/dev-containers-tool-user"

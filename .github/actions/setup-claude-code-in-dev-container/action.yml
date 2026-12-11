@@ -10,12 +10,12 @@ description: >-
   variables whose names start with ANTHROPIC_ or CLAUDE_, and the limits MCP_TIMEOUT, MCP_TOOL_TIMEOUT and
   MAX_MCP_OUTPUT_TOKENS, reach Claude Code. Makes the tool servers, the pictures of comments and the settings file that
   Claude Code Action prepares on the runner available to Claude Code in the dev container, while the tool servers and
-  their tokens stay on the runner. Keeps out of the dev container every settings file, argument, tool server answer and
-  job log that holds the value of an environment variable whose name contains TOKEN, SECRET or PASSWORD, except for the
-  variables that reach Claude Code. Keeps the error output of the dev container in a file of its own instead of the
-  wrapper's own error output, so that nothing written in the dev container reaches the job log as it is. The wrapper
-  runs its secret check and its tool relay with the bun command on the path at each call, which Claude Code Action
-  puts there before it calls the wrapper.
+  their tokens stay on the runner. Keeps out of the dev container every settings file, Git configuration, argument,
+  tool server answer and job log that holds the value of an environment variable whose name contains TOKEN, SECRET or
+  PASSWORD, except for the variables that reach Claude Code. Keeps the error output of the dev container in a file of
+  its own instead of the wrapper's own error output, so that nothing written in the dev container reaches the job log
+  as it is. The wrapper runs its secret check and its tool relay with the bun command on the path at each call, which
+  Claude Code Action puts there before it calls the wrapper.
 
 inputs:
   dev-containers-tool-path:
@@ -25,8 +25,10 @@ inputs:
     description: >-
       The path of a command that starts the dev container on its first call and outputs the started dev container as
       JSON with containerId, remoteUser and remoteWorkspaceFolder on every call. It takes the image that the dev
-      container is made from. The Claude Code wrapper calls it on each call, so the working directory of the first call
-      becomes the workspace.
+      container is made from, followed by a command with its arguments that reads Git configuration on its standard
+      input and fails when that configuration must not reach the dev container. The Claude Code wrapper calls it on
+      each call, with its secret check as that command, so the working directory of the first call becomes the
+      workspace and every call brings the runner's changes into the dev container.
     required: true
   docker-path:
     description: >-
