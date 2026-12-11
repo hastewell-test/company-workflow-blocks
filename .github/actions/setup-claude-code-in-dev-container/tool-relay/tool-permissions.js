@@ -86,17 +86,25 @@ const globPattern = (glob) =>
 
 function parseRule(rule) {
   const opening = rule.indexOf("(");
-  if (opening === -1 || !rule.endsWith(")")) return { toolPattern: rule, parameter: null };
+  if (opening === -1 || !rule.endsWith(")")) return { toolPattern: rule, content: null };
   const toolPattern = rule.slice(0, opening);
-  const inside = rule.slice(opening + 1, -1);
-  if (inside === "" || inside === "*") return { toolPattern, parameter: null };
-  const parameter = /^\s*([^:\s]+)\s*:\s*(.*?)\s*$/.exec(inside);
-  return { toolPattern, parameter: parameter ? { name: parameter[1], value: parameter[2] } : { name: null } };
+  const content = rule.slice(opening + 1, -1);
+  return { toolPattern, content: content === "" || content === "*" ? null : content };
+}
+
+function parameterRuleCovers(content, toolArguments) {
+  const colon = content.indexOf(":");
+  if (colon === -1) return false;
+  const name = content.slice(0, colon).trim();
+  const pattern = content.slice(colon + 1).trim();
+  if (name === "" || pattern === "" || !Object.hasOwn(toolArguments, name)) return false;
+  const value = toolArguments[name];
+  return ["string", "number", "boolean"].includes(typeof value) && globPattern(pattern).test(String(value).trim());
 }
 
 function allowRuleCovers(rule, serverName, toolName) {
-  const { toolPattern, parameter } = parseRule(rule);
-  if (parameter) return false;
+  const { toolPattern, content } = parseRule(rule);
+  if (content !== null) return false;
   const serverPrefix = `mcp__${serverName}__`;
   const wholeServerRuleWorks = !serverName.includes("__") && !serverName.endsWith("_");
   return (wholeServerRuleWorks && toolPattern === `mcp__${serverName}`) ||
@@ -113,40 +121,54 @@ function mcpToolCovered(toolPattern, serverName, toolName) {
   return namesCovered(toolPattern, [fullName]) || fullName.startsWith(`${toolPattern}__`);
 }
 
-function isDenied(rules, isCovered, toolArguments) {
+const resourceTool = (toolNames) => ({
+  names: toolNames,
+  isCoveredBy: (toolPattern) => namesCovered(toolPattern, toolNames),
+});
+
+const mcpTool = (serverName, toolName) => ({
+  names: [`mcp__${serverName}__${toolName}`],
+  isCoveredBy: (toolPattern) => mcpToolCovered(toolPattern, serverName, toolName),
+});
+
+function isDenied(rules, tool, toolArguments) {
   return rules.deny.some((rule) => {
-    const { toolPattern, parameter } = parseRule(rule);
-    if (!isCovered(toolPattern)) return false;
-    if (!parameter || parameter.name === null) return true;
-    if (toolArguments === undefined) return false;
-    const isObject = toolArguments !== null && typeof toolArguments === "object" && !Array.isArray(toolArguments);
-    const value = isObject && Object.hasOwn(toolArguments, parameter.name) ? toolArguments[parameter.name] : undefined;
-    return ["string", "number", "boolean"].includes(typeof value) && globPattern(parameter.value).test(String(value));
+    const { toolPattern, content } = parseRule(rule);
+    if (content === null) return tool.isCoveredBy(toolPattern);
+    return toolArguments !== undefined && tool.names.includes(toolPattern) &&
+      parameterRuleCovers(content, toolArguments);
   });
 }
 
 function isToolAllowed(rules, serverName, toolName) {
   return rules.allow.some((rule) => allowRuleCovers(rule, serverName, toolName)) &&
-    !isDenied(rules, (toolPattern) => mcpToolCovered(toolPattern, serverName, toolName), undefined);
+    !isDenied(rules, mcpTool(serverName, toolName), undefined);
 }
 
 function isToolCallAllowed(rules, serverName, toolName, toolArguments) {
   return isToolAllowed(rules, serverName, toolName) &&
-    !isDenied(rules, (toolPattern) => mcpToolCovered(toolPattern, serverName, toolName), toolArguments ?? {});
+    !isDenied(rules, mcpTool(serverName, toolName), toolArguments ?? {});
 }
 
-const resourceTools = {
-  "resources/list": ["ListMcpResourcesTool", "ListMcpResources"],
-  "resources/templates/list": ["ListMcpResourcesTool", "ListMcpResources"],
-  "resources/read": ["ReadMcpResourceTool", "ReadMcpResource"],
-  "resources/subscribe": ["ReadMcpResourceTool", "ReadMcpResource"],
+const listingOfResources = {
+  tool: resourceTool(["ListMcpResourcesTool", "ListMcpResources"]),
+  argumentsOfWidestCall: () => ({}),
+};
+const readingOfResource = {
+  tool: resourceTool(["ReadMcpResourceTool", "ReadMcpResource"]),
+  argumentsOfWidestCall: (serverName, params) => ({ server: serverName, uri: params.uri }),
+};
+const resourceRequests = {
+  "resources/list": listingOfResources,
+  "resources/templates/list": listingOfResources,
+  "resources/read": readingOfResource,
+  "resources/subscribe": readingOfResource,
 };
 
 function isResourceRequestAllowed(rules, serverName, method, params) {
-  const toolNames = resourceTools[method];
-  if (!toolNames) return true;
-  const toolArguments = { server: serverName, ...(typeof params?.uri === "string" && { uri: params.uri }) };
-  return !isDenied(rules, (toolPattern) => namesCovered(toolPattern, toolNames), toolArguments);
+  if (!Object.hasOwn(resourceRequests, method)) return true;
+  const { tool, argumentsOfWidestCall } = resourceRequests[method];
+  return !isDenied(rules, tool, argumentsOfWidestCall(serverName, params));
 }
 
 const permissionsOfServer = (rules, serverName) => ({

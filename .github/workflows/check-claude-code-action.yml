@@ -52,3 +52,8 @@ jobs:
         run: >-
           bash .github/workflow-scripts/check-claude-code-action/check-claude-code-as-root-in-sandbox.sh
           "$RUNNER_TEMP/claude-code/bin/claude"
+
+      - name: Check that the tool relay reads permission rules like Claude Code
+        run: >-
+          bun .github/workflow-scripts/check-claude-code-action/check-tool-permissions-against-claude-code.js
+          "$RUNNER_TEMP/claude-code/bin/claude"
