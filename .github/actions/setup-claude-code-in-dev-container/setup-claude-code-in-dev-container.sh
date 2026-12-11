@@ -2,6 +2,8 @@
 set -euo pipefail
 
 wrapper_folder=$(mktemp --directory "$RUNNER_TEMP/claude-code-wrapper.XXXXXX")
+tool_relay_log_path=$wrapper_folder/tool-relay.log
+dev_container_error_output_path=$wrapper_folder/dev-container-error-output.log
 
 install_wrapper() {
   install --mode 755 "$GITHUB_ACTION_PATH/claude-code-wrapper.sh" "$wrapper_folder/claude"
@@ -18,12 +20,15 @@ write_settings_of_wrapper() {
   echo "$DEV_CONTAINER_IMAGE" > "$wrapper_folder/dev-container-image"
   echo "$CLAUDE_CODE_VERSION" > "$wrapper_folder/claude-code-version"
   echo "$BUN_PATH" > "$wrapper_folder/bun-path"
+  echo "$tool_relay_log_path" > "$wrapper_folder/tool-relay-log-path"
+  echo "$dev_container_error_output_path" > "$wrapper_folder/dev-container-error-output-path"
   touch "$wrapper_folder/time-of-last-picture-copy"
 }
 
 write_outputs() {
   echo "claude-code-path=$wrapper_folder/claude" >> "$GITHUB_OUTPUT"
-  echo "tool-relay-log-path=$wrapper_folder/tool-relay.log" >> "$GITHUB_OUTPUT"
+  echo "tool-relay-log-path=$tool_relay_log_path" >> "$GITHUB_OUTPUT"
+  echo "dev-container-error-output-path=$dev_container_error_output_path" >> "$GITHUB_OUTPUT"
 }
 
 install_wrapper

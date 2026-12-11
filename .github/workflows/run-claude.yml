@@ -136,20 +136,27 @@ jobs:
             ${{ inputs.dev-container-image != '' && '--permission-mode bypassPermissions' || '' }}
             ${{ inputs.claude-args }}
 
-      - name: Show tool relay log
-        if: always() && steps.claude-code.outputs.tool-relay-log-path != ''
+      - name: Show the logs of the Claude Code wrapper
+        if: always() && steps.claude-code.outputs.claude-code-path != ''
         env:
           TOOL_RELAY_LOG_PATH: ${{ steps.claude-code.outputs.tool-relay-log-path }}
+          DEV_CONTAINER_ERROR_OUTPUT_PATH: ${{ steps.claude-code.outputs.dev-container-error-output-path }}
         run: |
-          if [[ -s $TOOL_RELAY_LOG_PATH ]]; then
-            token=$(od --address-radix=n --read-bytes=16 --format=x8 /dev/urandom | tr --delete ' \n')
-            echo "::stop-commands::$token"
-            cat "$TOOL_RELAY_LOG_PATH"
-            if [[ -n $(tail --bytes 1 "$TOOL_RELAY_LOG_PATH") ]]; then
-              echo
+          show_log_without_workflow_commands() {
+            local title=$1 log_path=$2 token
+            if [[ -s $log_path ]]; then
+              token=$(od --address-radix=n --read-bytes=16 --format=x8 /dev/urandom | tr --delete ' \n')
+              echo "$title:"
+              echo "::stop-commands::$token"
+              cat "$log_path"
+              if [[ -n $(tail --bytes 1 "$log_path") ]]; then
+                echo
+              fi
+              echo "::$token::"
             fi
-            echo "::$token::"
-          fi
+          }
+          show_log_without_workflow_commands "Tool relay log" "$TOOL_RELAY_LOG_PATH"
+          show_log_without_workflow_commands "Error output of the dev container" "$DEV_CONTAINER_ERROR_OUTPUT_PATH"
 
   report-failure-in-claude-comment:
     needs: claude

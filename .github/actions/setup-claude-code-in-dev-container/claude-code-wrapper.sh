@@ -14,7 +14,8 @@ home_folder_made_path=$wrapper_folder/home-folder-made
 bun_path=$(< "$wrapper_folder/bun-path")
 tool_relay_path=$wrapper_folder/claude-code-action-tool-servers/claude-code-action-tool-relay.js
 secret_check_path=$wrapper_folder/secret-detection/fail-if-text-holds-secret.js
-tool_relay_log_path=$wrapper_folder/tool-relay.log
+tool_relay_log_path=$(< "$wrapper_folder/tool-relay-log-path")
+dev_container_error_output_path=$(< "$wrapper_folder/dev-container-error-output-path")
 runner_pictures_folder=/tmp/github-images
 runner_claude_code_settings_path=$HOME/.claude/settings.json
 names_of_variables_for_claude_code='^(ANTHROPIC|CLAUDE)_|^(MCP_TIMEOUT|MCP_TOOL_TIMEOUT|MAX_MCP_OUTPUT_TOKENS)$'
@@ -39,7 +40,7 @@ copy_files_into_dev_container() {
 fail_if_text_holds_secret() {
   local text_description=$1
   "$bun_path" "$secret_check_path" "$text_description" "$names_of_secret_variables" \
-    "$names_of_variables_for_claude_code"
+    "$names_of_variables_for_claude_code" 2>&"$wrapper_error_output"
 }
 
 build_image_with_claude_code_or_read_it() {
@@ -210,7 +211,7 @@ start_tool_relay() {
   printf '%s\0' "${claude_code_arguments[@]}" > "$call_folder/claude-code-arguments"
   "$bun_path" "$tool_relay_path" "$call_folder" "$dev_containers_tool_path" "$container_id" \
     "$container_workspace_folder" "$wrapper_folder/tool-server-programs" "$names_of_secret_variables" \
-    "$names_of_variables_for_claude_code" < /dev/null >> "$tool_relay_log_path" 2>&1 &
+    "$names_of_variables_for_claude_code" < /dev/null >> "$tool_relay_log_path" 2>&1 {wrapper_error_output}>&- &
   tool_relay_process_id=$!
 }
 
@@ -240,7 +241,7 @@ wait_for_tool_relay() {
   until [[ -e $call_folder/tool-relay-ready ]]; do
     if ! kill -0 "$tool_relay_process_id" 2> /dev/null && [[ ! -e $call_folder/tool-relay-ready ]]; then
       echo "Could not start Claude Code, because the tool relay ended before it was ready" \
-        "(its log: $tool_relay_log_path)." >&2
+        "(its log: $tool_relay_log_path)." >&"$wrapper_error_output"
       exit 1
     fi
     sleep 0.1
@@ -278,12 +279,25 @@ run_claude_code() {
     wait "$!" || exit_code=$?
     exit "$exit_code"
   ' sh "$call_folder_in_dev_container" "$container_workspace_folder" "$claude_code_path" "$bash_for_claude_code_path" \
-    "${claude_code_arguments[@]}" <&0 &
+    "${claude_code_arguments[@]}" <&0 {wrapper_error_output}>&- &
   claude_code_process_id=$!
   exit_code=0
   wait "$claude_code_process_id" || exit_code=$?
   claude_code_process_id=""
   call_folder_in_dev_container=""
+}
+
+keep_error_output_of_dev_container_apart() {
+  exec {wrapper_error_output}>&2 2>> "$dev_container_error_output_path"
+}
+
+end_wrapper() {
+  local wrapper_exit_code=$?
+  end_call
+  if (( wrapper_exit_code != 0 )); then
+    echo "The Claude Code wrapper ended with exit code $wrapper_exit_code" \
+      "(the error output of the dev container: $dev_container_error_output_path)." >&"$wrapper_error_output"
+  fi
 }
 
 claude_code_arguments=("$@")
@@ -292,6 +306,8 @@ tool_relay_process_id=""
 call_folder=""
 call_folder_in_dev_container=""
 
+keep_error_output_of_dev_container_apart
+trap end_wrapper EXIT
 build_image_with_claude_code_or_read_it
 start_dev_container_or_read_it
 make_home_folder_of_dev_container_user_if_missing
@@ -299,7 +315,6 @@ copy_new_pictures_into_dev_container
 make_added_plugin_marketplace_reachable_in_dev_container
 send_changed_claude_code_settings_into_dev_container
 
-trap end_call EXIT
 trap 'exit 143' TERM
 if claude_code_arguments_name_tool_servers; then
   start_tool_relay
