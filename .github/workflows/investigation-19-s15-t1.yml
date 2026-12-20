@@ -1,0 +1,46 @@
+name: investigation-19 s15-t1
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s15-t1.txt
+
+permissions: {}
+
+jobs:
+  nested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      T1_JOB_ENV: job-env-value
+    steps:
+      - name: The outer action, which uses the inner action
+        id: outer
+        uses: hastewell-test/company-workflow-blocks/investigation-19/actions/outer@98aec3c333f4fe0064ad7239820bb0c30e2eb053
+        env:
+          T1_STEP_ENV: step-env-value
+        with:
+          label: nested
+          value: workflow-value
+      - name: Output that came through both actions
+        run: echo "output of the outer action=[${{ steps.outer.outputs.seen }}]"
+
+  direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      T1_JOB_ENV: job-env-value
+    steps:
+      - name: The inner action, used directly by the workflow
+        id: inner
+        uses: hastewell-test/company-workflow-blocks/investigation-19/actions/inner@c2fbc01420604585ac79a5a74351617929a020a6
+        env:
+          T1_STEP_ENV: step-env-value
+        with:
+          label: direct
+          forwarded_empty_no_default: ''
+          forwarded_value: workflow-value
+      - name: Output of the inner action
+        run: echo "output of the inner action=[${{ steps.inner.outputs.seen }}]"
