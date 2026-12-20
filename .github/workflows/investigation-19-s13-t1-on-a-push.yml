@@ -1,0 +1,149 @@
+name: investigation-19 s13-t1 on a push
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s13-t1.txt
+
+permissions: {}
+
+jobs:
+  event:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: What the event says
+        env:
+          LABELS: ${{ toJSON(github.event.head_commit.message) }}
+        run: |
+          echo "event_name=${{ github.event_name }} action=${{ github.event.action }}"
+          echo "message of the head commit in the event: $LABELS"
+          echo "actor=${{ github.actor }} triggering_actor=${{ github.triggering_actor }}"
+          echo "sender.login=${{ github.event.sender.login }} sender.type=${{ github.event.sender.type }}"
+          echo "issue.number=${{ github.event.issue.number }} issue.user.login=${{ github.event.issue.user.login }} issue.user.type=${{ github.event.issue.user.type }}"
+          echo "issue.author_association=${{ github.event.issue.author_association }}"
+          echo "issue.created_at=${{ github.event.issue.created_at }}"
+          echo "issue.performed_via_github_app.slug=[${{ github.event.issue.performed_via_github_app.slug }}]"
+          echo "comment.user.login=${{ github.event.comment.user.login }} comment.user.type=${{ github.event.comment.user.type }}"
+          echo "comment.author_association=${{ github.event.comment.author_association }}"
+          echo "comment.created_at=${{ github.event.comment.created_at }}"
+          echo "comment.performed_via_github_app.slug=[${{ github.event.comment.performed_via_github_app.slug }}]"
+          echo "is a pull request: ${{ github.event.issue.pull_request != null }}"
+          echo "this step ran at $(date -u +%FT%TZ)"
+
+  direct-one-name:
+    runs-on: ${{ contains(github.event.head_commit.message, 'place-b') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  direct-list-from-json:
+    runs-on: ${{ fromJSON(contains(github.event.head_commit.message, 'place-b') && '["ubuntu-slim"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  direct-list-inline:
+    runs-on: 
+      - ${{ contains(github.event.head_commit.message, 'place-b') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  direct-labels-key:
+    runs-on: 
+      labels: ${{ contains(github.event.head_commit.message, 'place-b') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  decide:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+      runner_list: ${{ steps.pick.outputs.runner_list }}
+    steps:
+      - name: Pick the runner from the labels
+        id: pick
+        env:
+          LABELS: ${{ toJSON(github.event.head_commit.message) }}
+        run: |
+          echo "message of the head commit: $LABELS"
+          if printf '%s' "$LABELS" | grep -q 'place-b'; then
+            echo "runner=ubuntu-slim" >> "$GITHUB_OUTPUT"
+            echo 'runner_list=["ubuntu-slim"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "runner=ubuntu-latest" >> "$GITHUB_OUTPUT"
+            echo 'runner_list=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  from-earlier-job-name:
+    needs: decide
+    runs-on: ${{ needs.decide.outputs.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  from-earlier-job-list:
+    needs: decide
+    runs-on: ${{ fromJSON(needs.decide.outputs.runner_list) }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  shape-of-the-labels:
+    runs-on: ${{ contains(fromJSON('{"issue":{"labels":[{"name":"bug"},{"name":"inv19-place-b"}]}}').issue.labels.*.name, 'inv19-place-b') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
+  shape-of-the-labels-no-match:
+    runs-on: ${{ contains(fromJSON('{"issue":{"labels":[{"name":"bug"},{"name":"inv19-place-b"}]}}').issue.labels.*.name, 'inv19-place-x') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+

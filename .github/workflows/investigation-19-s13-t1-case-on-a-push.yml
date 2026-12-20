@@ -1,0 +1,23 @@
+name: investigation-19 s13-t1 case on a push
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s13-t1-case.txt
+
+permissions: {}
+
+jobs:
+  direct-case:
+    runs-on: ${{ case(contains(github.event.head_commit.message, 'place-b'), 'ubuntu-slim', contains(github.event.head_commit.message, 'place-c'), 'ubuntu-24.04', 'ubuntu-latest') }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
