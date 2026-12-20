@@ -1,0 +1,53 @@
+name: investigation-19 s14-t6
+
+on:
+  issues:
+    types:
+      - opened
+
+permissions: {}
+
+jobs:
+  print:
+    if: startsWith(github.event.issue.title, 'inv19')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: What the event says
+        env:
+          LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: |
+          echo "event_name=${{ github.event_name }} action=${{ github.event.action }}"
+          echo "labels of the issue in the event: $LABELS"
+          echo "actor=${{ github.actor }} triggering_actor=${{ github.triggering_actor }}"
+          echo "sender.login=${{ github.event.sender.login }} sender.type=${{ github.event.sender.type }}"
+          echo "issue.number=${{ github.event.issue.number }} issue.user.login=${{ github.event.issue.user.login }} issue.user.type=${{ github.event.issue.user.type }}"
+          echo "issue.author_association=${{ github.event.issue.author_association }}"
+          echo "issue.created_at=${{ github.event.issue.created_at }}"
+          echo "issue.performed_via_github_app.slug=[${{ github.event.issue.performed_via_github_app.slug }}]"
+          echo "comment.user.login=${{ github.event.comment.user.login }} comment.user.type=${{ github.event.comment.user.type }}"
+          echo "comment.author_association=${{ github.event.comment.author_association }}"
+          echo "comment.created_at=${{ github.event.comment.created_at }}"
+          echo "comment.performed_via_github_app.slug=[${{ github.event.comment.performed_via_github_app.slug }}]"
+          echo "is a pull request: ${{ github.event.issue.pull_request != null }}"
+          echo "this step ran at $(date -u +%FT%TZ)"
+
+  condition-before-a-runner:
+    if: startsWith(github.event.issue.title, 'inv19') && contains(github.event.issue.labels.*.name, 'inv19-place-b')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "the condition of the job saw the label inv19-place-b in the event of the new issue"
+
+  runs-on-from-the-labels:
+    if: startsWith(github.event.issue.title, 'inv19')
+    runs-on: ${{ contains(github.event.issue.labels.*.name, 'inv19-place-b') && 'ubuntu-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Where this job runs
+        run: |
+          echo "job=$GITHUB_JOB"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>} RUNNER_ARCH=${RUNNER_ARCH-<unset>} ImageOS=[${ImageOS-<unset>}] ImageVersion=[${ImageVersion-<unset>}]"
+          grep -E '^(VERSION_ID|PRETTY_NAME)=' /etc/os-release
+          echo "processors=$(nproc)"
+
