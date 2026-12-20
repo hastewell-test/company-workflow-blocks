@@ -1,0 +1,54 @@
+name: investigation-19 s14-t7
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s14-t7.txt
+
+permissions: {}
+
+jobs:
+  only-pull-requests:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create a label with a token that has only the permission for pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS -w '\nhttp status: %{http_code}\n' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/labels" \
+            -d '{"name":"inv19-token-pull-requests","color":"ededed","description":"investigation test 19"}'
+
+  only-issues:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Create a label with a token that has only the permission for issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS -w '\nhttp status: %{http_code}\n' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/labels" \
+            -d '{"name":"inv19-token-issues","color":"ededed","description":"investigation test 19"}'
+
+  neither:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Create a label with a token that has neither permission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS -w '\nhttp status: %{http_code}\n' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/labels" \
+            -d '{"name":"inv19-token-neither","color":"ededed","description":"investigation test 19"}'
