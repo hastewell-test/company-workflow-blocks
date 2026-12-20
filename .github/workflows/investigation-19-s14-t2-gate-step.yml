@@ -1,0 +1,43 @@
+name: investigation-19 s14-t2 gate-step
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s14-t2.txt
+
+permissions: {}
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gate
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set +e
+          echo "gate starts: $(date -u +%FT%T.%3NZ)"
+          echo "actor=$ACTOR"
+          curl -sS -o permission.json -w "collaborator permission endpoint, http status: %{http_code}, seconds: %{time_total}\n" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission"
+          PERMISSION=$(sed -n 's/^ *"permission": *"\([a-z]*\)".*/\1/p' permission.json | head -1)
+          ROLE=$(sed -n 's/^ *"role_name": *"\([a-z_-]*\)".*/\1/p' permission.json | head -1)
+          echo "permission=[$PERMISSION] role_name=[$ROLE]"
+          grep -E '"message"' permission.json
+          curl -sS -o collaborator.txt -w "collaborator endpoint, http status: %{http_code}, seconds: %{time_total}\n" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/collaborators/$ACTOR"
+          head -c 300 collaborator.txt; echo
+          if [ "$PERMISSION" = "admin" ] || [ "$PERMISSION" = "write" ]; then echo "allowed=true" >> "$GITHUB_OUTPUT"; else echo "allowed=false" >> "$GITHUB_OUTPUT"; fi
+          echo "gate ends: $(date -u +%FT%T.%3NZ)"
+          exit 0
+      - name: The work after the gate
+        if: steps.check.outputs.allowed == 'true'
+        run: |
+          echo "main work starts: $(date -u +%FT%T.%3NZ)"
