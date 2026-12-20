@@ -1,0 +1,130 @@
+name: investigation-19 s14-t4 cancel
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s14-t4-cancel.txt
+
+permissions:
+  actions: read
+
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      marker: ${{ steps.mark.outputs.marker }}
+      late: ${{ steps.late.outputs.late }}
+    steps:
+      - name: Write an output before the break
+        id: mark
+        run: echo "marker=written-before-the-break" >> "$GITHUB_OUTPUT"
+      - name: Wait
+        run: |
+          echo "start of the wait: $(date -u +%FT%TZ)"
+          sleep 300
+          echo "end of the wait: $(date -u +%FT%TZ)"
+      - name: Step with always, writes a second output
+        id: late
+        if: always()
+        run: |
+          echo "this step ran at $(date -u +%FT%TZ), job.status=${{ job.status }}"
+          echo "late=written-after-the-break" >> "$GITHUB_OUTPUT"
+      - name: Step with cancelled
+        if: cancelled()
+        run: echo "first job, step with cancelled() ran, job.status=${{ job.status }}"
+      - name: Step with failure
+        if: failure()
+        run: echo "first job, step with failure() ran, job.status=${{ job.status }}"
+
+  after-default:
+    needs: first
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "after-default ran. needs.first.result=${{ needs.first.result }}"
+
+  after-success:
+    needs: first
+    if: success()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "after-success ran. needs.first.result=${{ needs.first.result }}"
+
+  after-failure:
+    needs: first
+    if: failure()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "after-failure ran. needs.first.result=${{ needs.first.result }}"
+
+  after-cancelled:
+    needs: first
+    if: cancelled()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "after-cancelled ran. needs.first.result=${{ needs.first.result }}"
+
+  after-not-success:
+    needs: first
+    if: always() && needs.first.result != 'success'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - run: echo "after-not-success ran. needs.first.result=${{ needs.first.result }}"
+
+  after-always:
+    needs: first
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: What the following job knows
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          echo "after-always started at $(date -u +%FT%TZ)"
+          echo "needs.first.result=[${{ needs.first.result }}]"
+          echo "needs.first.outputs.marker=[${{ needs.first.outputs.marker }}]"
+          echo "needs.first.outputs.late=[${{ needs.first.outputs.late }}]"
+          echo "job.status of this job=[${{ job.status }}]"
+          echo "toJSON(needs):"
+          echo "$NEEDS_JSON"
+      - name: Step with success
+        if: success()
+        run: echo "step-level success() is true"
+      - name: Step with failure
+        if: failure()
+        run: echo "step-level failure() is true"
+      - name: Step with cancelled
+        if: cancelled()
+        run: echo "step-level cancelled() is true"
+      - name: Step with a comparison of the result
+        if: always() && needs.first.result == 'cancelled'
+        run: echo "needs.first.result == 'cancelled' is true"
+      - name: The jobs of this run, read with the token of the workflow
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          curl -sS -o jobs.json -w 'http status: %{http_code}\n' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100"
+          if command -v jq >/dev/null; then
+            jq -r '.jobs[] | "job=\(.name) status=\(.status) conclusion=\(.conclusion) started_at=\(.started_at) completed_at=\(.completed_at)", (.steps[]? | "    step=\(.name) status=\(.status) conclusion=\(.conclusion)")' jobs.json
+          else
+            head -c 6000 jobs.json
+          fi
+          exit 0
+      - name: Stay for a while
+        if: always()
+        run: |
+          sleep 45
+          echo "after-always ends at $(date -u +%FT%TZ)"
