@@ -1,0 +1,67 @@
+name: investigation-19 outer
+description: Outer composite action of investigation test 19. It uses the inner action in a step.
+
+inputs:
+  label:
+    description: A text that names the caller in the log.
+    required: false
+    default: 'no-label'
+  empty_no_default:
+    description: An input without a default. The workflow does not set it.
+    required: false
+  empty_explicit_default:
+    description: An input whose default is an empty text. The workflow does not set it.
+    required: false
+    default: ''
+  same_default:
+    description: An input that declares the default of the inner action again. The workflow does not set it.
+    required: false
+    default: 'inner-default-d'
+  value:
+    description: An input that the workflow sets.
+    required: false
+  bool_empty:
+    description: An input without a default. The workflow does not set it.
+    required: false
+
+outputs:
+  seen:
+    description: The output of the inner action, passed on.
+    value: ${{ steps.inner.outputs.seen }}
+
+runs:
+  using: composite
+  steps:
+    - name: outer, before the inner action
+      shell: bash
+      run: |
+        echo "[outer:${{ inputs.label }}] before the inner action"
+        echo "process: T1_JOB_ENV=${T1_JOB_ENV-<unset>}"
+        echo "process: T1_STEP_ENV=${T1_STEP_ENV-<unset>}"
+        echo "context: env.T1_JOB_ENV=[${{ env.T1_JOB_ENV }}]"
+        echo "context: env.T1_STEP_ENV=[${{ env.T1_STEP_ENV }}]"
+        echo "process: GITHUB_ACTION_PATH=${GITHUB_ACTION_PATH-<unset>}"
+        echo "context: github.action_path=[${{ github.action_path }}]"
+        echo "process: GITHUB_ACTION_REPOSITORY=${GITHUB_ACTION_REPOSITORY-<unset>} GITHUB_ACTION_REF=${GITHUB_ACTION_REF-<unset>}"
+        cat "$GITHUB_ACTION_PATH/outer-marker.txt" 2>&1 || true
+        echo "inputs: empty_no_default=[${{ inputs.empty_no_default }}] empty_explicit_default=[${{ inputs.empty_explicit_default }}] same_default=[${{ inputs.same_default }}] value=[${{ inputs.value }}] bool_empty=[${{ inputs.bool_empty }}]"
+    - name: outer, the inner action
+      id: inner
+      uses: hastewell-test/company-workflow-blocks/investigation-19/actions/inner@c2fbc01420604585ac79a5a74351617929a020a6
+      env:
+        T1_OUTER_STEP_ENV: outer-step-env-value
+      with:
+        label: nested-in-${{ inputs.label }}
+        forwarded_empty_no_default: ${{ inputs.empty_no_default }}
+        forwarded_empty_explicit_default: ${{ inputs.empty_explicit_default }}
+        forwarded_same_default: ${{ inputs.same_default }}
+        forwarded_value: ${{ inputs.value }}
+        bool_default_false: ${{ inputs.bool_empty }}
+    - name: outer, after the inner action
+      shell: bash
+      run: |
+        echo "[outer:${{ inputs.label }}] after the inner action"
+        echo "process: GITHUB_ACTION_PATH=${GITHUB_ACTION_PATH-<unset>}"
+        echo "context: github.action_path=[${{ github.action_path }}]"
+        cat "$GITHUB_ACTION_PATH/outer-marker.txt" 2>&1 || true
+        echo "output of the inner action: [${{ steps.inner.outputs.seen }}]"
