@@ -1,1 +1,1 @@
-run 2 force cancel while the first job runs
+run 3 cancel, then force cancel while the following job runs
