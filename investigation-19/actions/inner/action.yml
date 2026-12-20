@@ -1,0 +1,90 @@
+name: investigation-19 inner
+description: Inner composite action of investigation test 19. It prints what it sees.
+
+inputs:
+  label:
+    description: A text that names the caller in the log.
+    required: false
+    default: 'no-label'
+  not_forwarded:
+    description: An input with a default that the caller does not name at all.
+    required: false
+    default: 'inner-default-a'
+  forwarded_empty_no_default:
+    description: An input with a default. The caller forwards the empty value of an input that has no default.
+    required: false
+    default: 'inner-default-b'
+  forwarded_empty_explicit_default:
+    description: An input with a default. The caller forwards the empty value of an input whose default is an empty text.
+    required: false
+    default: 'inner-default-c'
+  forwarded_same_default:
+    description: An input with a default. The caller forwards an input that declares the same default again.
+    required: false
+    default: 'inner-default-d'
+  forwarded_value:
+    description: An input with a default. The caller forwards a value that the workflow gave.
+    required: false
+    default: 'inner-default-e'
+  bool_default_false:
+    description: An input with the default false. The caller forwards an empty value.
+    required: false
+    default: 'false'
+
+outputs:
+  seen:
+    description: A fixed text, to show that an output of the inner action reaches the caller.
+    value: ${{ steps.plain.outputs.seen }}
+
+runs:
+  using: composite
+  steps:
+    - name: inner, step without an env block
+      id: plain
+      shell: bash
+      run: |
+        echo "[inner:${{ inputs.label }}] step without an env block"
+        echo "process: T1_JOB_ENV=${T1_JOB_ENV-<unset>}"
+        echo "process: T1_STEP_ENV=${T1_STEP_ENV-<unset>}"
+        echo "process: T1_OUTER_STEP_ENV=${T1_OUTER_STEP_ENV-<unset>}"
+        echo "context: env.T1_JOB_ENV=[${{ env.T1_JOB_ENV }}]"
+        echo "context: env.T1_STEP_ENV=[${{ env.T1_STEP_ENV }}]"
+        echo "context: env.T1_OUTER_STEP_ENV=[${{ env.T1_OUTER_STEP_ENV }}]"
+        echo "process: GITHUB_ACTION_PATH=${GITHUB_ACTION_PATH-<unset>}"
+        echo "context: github.action_path=[${{ github.action_path }}]"
+        echo "process: GITHUB_ACTION=${GITHUB_ACTION-<unset>}"
+        echo "process: GITHUB_ACTION_REPOSITORY=${GITHUB_ACTION_REPOSITORY-<unset>}"
+        echo "process: GITHUB_ACTION_REF=${GITHUB_ACTION_REF-<unset>}"
+        echo "context: github.action_repository=[${{ github.action_repository }}] github.action_ref=[${{ github.action_ref }}]"
+        echo "--- files in GITHUB_ACTION_PATH"
+        ls -la "$GITHUB_ACTION_PATH" 2>&1 || true
+        echo "--- marker file in GITHUB_ACTION_PATH"
+        cat "$GITHUB_ACTION_PATH/inner-marker.txt" 2>&1 || true
+        echo "--- marker file in github.action_path"
+        cat "${{ github.action_path }}/inner-marker.txt" 2>&1 || true
+        echo "--- inputs"
+        echo "not_forwarded=[${{ inputs.not_forwarded }}]"
+        echo "forwarded_empty_no_default=[${{ inputs.forwarded_empty_no_default }}]"
+        echo "forwarded_empty_explicit_default=[${{ inputs.forwarded_empty_explicit_default }}]"
+        echo "forwarded_same_default=[${{ inputs.forwarded_same_default }}]"
+        echo "forwarded_value=[${{ inputs.forwarded_value }}]"
+        echo "bool_default_false=[${{ inputs.bool_default_false }}]"
+        echo "--- names of the environment variables that start with INPUT_"
+        env | cut -d= -f1 | grep '^INPUT_' | sort || echo "(none)"
+        echo "seen=inner-output-of-${{ inputs.label }}" >> "$GITHUB_OUTPUT"
+    - name: inner, step with its own env block
+      shell: bash
+      env:
+        T1_INNER_OWN: inner-own-value
+        T1_JOB_ENV_FROM_CONTEXT: ${{ env.T1_JOB_ENV }}
+        T1_STEP_ENV_FROM_CONTEXT: ${{ env.T1_STEP_ENV }}
+      run: |
+        echo "[inner:${{ inputs.label }}] step with its own env block"
+        echo "process: T1_INNER_OWN=${T1_INNER_OWN-<unset>}"
+        echo "process: T1_JOB_ENV=${T1_JOB_ENV-<unset>}"
+        echo "process: T1_STEP_ENV=${T1_STEP_ENV-<unset>}"
+        echo "process: T1_OUTER_STEP_ENV=${T1_OUTER_STEP_ENV-<unset>}"
+        echo "process: T1_JOB_ENV_FROM_CONTEXT=${T1_JOB_ENV_FROM_CONTEXT-<unset>}"
+        echo "process: T1_STEP_ENV_FROM_CONTEXT=${T1_STEP_ENV_FROM_CONTEXT-<unset>}"
+        echo "process: GITHUB_ACTION_PATH=${GITHUB_ACTION_PATH-<unset>}"
+        echo "context: github.action_path=[${{ github.action_path }}]"

@@ -1,0 +1,70 @@
+name: investigation-19 s17-t20
+
+on:
+  push:
+    branches:
+      - investigation/19-template
+    paths:
+      - investigation-19/triggers/s17-t20.txt
+
+permissions: {}
+
+jobs:
+  slim:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: What the runner says about itself
+        run: |
+          echo "RUNNER_OS=${RUNNER_OS-<unset>}"
+          echo "RUNNER_ARCH=${RUNNER_ARCH-<unset>}"
+          echo "RUNNER_ENVIRONMENT=${RUNNER_ENVIRONMENT-<unset>}"
+          echo "RUNNER_NAME=${RUNNER_NAME-<unset>}"
+          echo "ImageOS=${ImageOS-<unset>}"
+          echo "ImageVersion=${ImageVersion-<unset>}"
+          echo "DOCKER_HOST=${DOCKER_HOST-<unset>}"
+          echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE-<unset>}"
+          echo "--- names of the environment variables that start with RUNNER_, Image, DOCKER or CONTAINER"
+          env | cut -d= -f1 | grep -E '^(RUNNER_|Image|DOCKER|CONTAINER)' | sort || true
+          echo "--- os-release"
+          cat /etc/os-release || true
+          echo "--- kernel, processors, memory, user"
+          uname -a || true
+          nproc || true
+          grep -E 'MemTotal|MemAvailable' /proc/meminfo || true
+          id || true
+          echo "--- signs of a container"
+          ls -la /.dockerenv 2>&1 || true
+          cat /proc/1/cgroup 2>&1 | head -5 || true
+          head -c 300 /proc/1/cmdline 2>&1 | tr '\0' ' ' || true
+          echo
+          echo "--- docker socket"
+          ls -la /var/run/docker.sock 2>&1 || true
+      - name: Docker client and server version
+        run: |
+          set +e
+          command -v docker
+          docker --version
+          echo "exit code of docker --version: $?"
+          docker version
+          echo "exit code of docker version: $?"
+          docker buildx version
+          docker compose version
+          exit 0
+      - name: Docker info
+        run: |
+          set +e
+          docker info
+          echo "exit code of docker info: $?"
+          exit 0
+      - name: Start a small Linux container with the working folder mounted
+        run: |
+          set +e
+          echo "file written by the job at $(date -u +%FT%TZ)" > "$GITHUB_WORKSPACE/investigation-19-probe.txt"
+          ls -la "$GITHUB_WORKSPACE"
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" alpine:3.22 sh -c 'echo "inside the container: $(cat /etc/alpine-release)"; ls -la /work; cat /work/investigation-19-probe.txt; echo "written inside the container" > /work/investigation-19-from-container.txt'
+          echo "exit code of docker run: $?"
+          echo "--- back on the runner"
+          ls -la "$GITHUB_WORKSPACE"
+          cat "$GITHUB_WORKSPACE/investigation-19-from-container.txt" 2>&1
+          exit 0
