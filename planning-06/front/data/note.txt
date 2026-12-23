@@ -1,0 +1,1 @@
+This file is read by front.sh, which prints only its size. P06-MARK-DATA-FILE

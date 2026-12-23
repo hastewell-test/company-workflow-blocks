@@ -1,0 +1,15 @@
+name: "planning-06 shared block"
+description: "Test action of planning piece 06: a building block that lies in a second private repository."
+outputs:
+  block-result:
+    description: "ok when the step of this action ran."
+    value: ${{ steps.say.outputs.block-result }}
+runs:
+  using: composite
+  steps:
+    - name: "The step of the shared block"
+      id: say
+      shell: bash
+      run: |
+        echo "planning-06: RESULT shared block of the second private repository: ok"
+        echo "block-result=ok" >> "$GITHUB_OUTPUT"

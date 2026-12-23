@@ -1,0 +1,30 @@
+name: "planning-06 front-fetching"
+description: "Test action of planning piece 06: an action that fetches a second private repository itself and uses an action of it."
+inputs:
+  token:
+    description: "A token that can read the second private repository."
+    required: true
+  second-repository:
+    description: "The second private repository, with its owner."
+    required: true
+  second-ref:
+    description: "The branch of the second private repository."
+    required: true
+outputs:
+  second-result:
+    description: "ok when the action of the second repository ran."
+    value: ${{ steps.second.outputs.block-result }}
+runs:
+  using: composite
+  steps:
+    - name: "Fetch the second private repository"
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ${{ inputs.second-repository }}
+        ref: ${{ inputs.second-ref }}
+        token: ${{ inputs.token }}
+        path: .planning-06-second
+        persist-credentials: false
+    - name: "Use an action of the second private repository"
+      id: second
+      uses: ./.planning-06-second/planning-06/second-repository/shared-block

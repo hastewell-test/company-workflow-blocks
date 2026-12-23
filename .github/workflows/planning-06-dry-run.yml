@@ -1,0 +1,203 @@
+# Test workflow of planning piece 06: the token way.
+# Dry run: the test action files lie in this repository, and the job fetches
+# this repository with the token of the workflow. It shows how a local action
+# behaves, with no private repository and no extra token. It holds nothing real.
+name: planning-06 dry run without a token
+
+on:
+  push:
+    branches:
+      - 'planning/06-**'
+    paths:
+      - '.github/workflows/planning-06-dry-run.yml'
+      - 'planning-06/trigger/dry-run.txt'
+
+permissions:
+  contents: read
+
+env:
+  P06_PRIVATE_REPOSITORY: hastewell-test/company-workflow-blocks
+  P06_PRIVATE_REF: planning/06-token-way
+
+jobs:
+  basic:
+    name: "1 basic: fetch with the token, use the local action"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the repository of the workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is the secret there
+        env:
+          P06_TOKEN: ${{ github.token }}
+        run: |
+          if test -n "$P06_TOKEN"; then echo "planning-06: RESULT secret-present: yes"; else echo "planning-06: RESULT secret-present: no"; fi
+          echo "planning-06: RESULT event: $GITHUB_EVENT_NAME, ref: $GITHUB_REF, repository: $GITHUB_REPOSITORY, visibility: ${{ github.event.repository.visibility }}"
+      - name: Fetch the private repository with the token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .planning-06-private
+          persist-credentials: false
+      - name: Use the action from the local folder
+        id: front
+        uses: ./.planning-06-private/planning-06/front
+        with:
+          greeting: "hello from the workflow"
+      - name: What came back, and where the private files lie
+        run: |
+          echo "planning-06: RESULT front-result: ${{ steps.front.outputs.front-result }}"
+          echo "planning-06: RESULT inner-result: ${{ steps.front.outputs.inner-result }}"
+          echo "planning-06: RESULT untracked-in-the-working-tree-of-the-caller: $(git status --porcelain --untracked-files=normal | tr '\n' ' ')"
+
+  persist:
+    name: "2 persist: does the token stay on the runner"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - name: Fetch the private repository, the token is not kept
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .p06-not-kept
+          persist-credentials: false
+      - name: Check the folder where the token is not kept
+        run: |
+          if git -C .p06-not-kept ls-remote --exit-code origin "refs/heads/$P06_PRIVATE_REF" >/dev/null 2>&1; then r=yes; else r=no; fi
+          echo "planning-06: RESULT not-kept, a later step reaches the private repository without naming a token: $r"
+      - name: Fetch the private repository, the token is kept (the default of the checkout action)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .p06-kept
+      - name: Check both folders
+        run: |
+          for d in .p06-kept .p06-not-kept; do
+            if git -C "$d" ls-remote --exit-code origin "refs/heads/$P06_PRIVATE_REF" >/dev/null 2>&1; then r=yes; else r=no; fi
+            echo "planning-06: RESULT $d, a later step reaches the private repository without naming a token: $r"
+            echo "planning-06: RESULT $d, lines in the settings of its git folder: extraheader $(git -C "$d" config --local --get-regexp 'extraheader' | wc -l), includeif $(git -C "$d" config --local --get-regexp '^includeif\.' | wc -l)"
+          done
+          echo "planning-06: RESULT credential files of the checkout action in the temp folder of the runner: $(find "$RUNNER_TEMP" -maxdepth 1 -name 'git-credentials-*' | wc -l)"
+
+  other-path:
+    name: "3 other-path: the private repository lies at another path"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the private repository to another path
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .somewhere-else
+          persist-credentials: false
+      - name: The inner action alone, from the other path
+        id: inner
+        continue-on-error: true
+        uses: ./.somewhere-else/planning-06/inner
+      - name: The front action, from the other path
+        id: front
+        continue-on-error: true
+        uses: ./.somewhere-else/planning-06/front
+      - name: What happened
+        run: |
+          echo "planning-06: RESULT other-path, the inner action alone: ${{ steps.inner.outcome }}"
+          echo "planning-06: RESULT other-path, the front action that names the inner action by a fixed path: ${{ steps.front.outcome }}"
+
+  outside:
+    name: "4 outside: the private repository lies outside the working folder"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the private repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .p06-move
+          persist-credentials: false
+      - name: Move it out of the working folder
+        run: |
+          mv .p06-move "$(dirname "$GITHUB_WORKSPACE")/planning-06-outside"
+          echo "planning-06: RESULT moved-outside: yes, entries left in the working folder: $(ls -A | wc -l)"
+      - name: The front action from outside the working folder
+        id: front
+        continue-on-error: true
+        uses: ./../planning-06-outside/planning-06/front-outside
+      - name: What happened
+        run: |
+          echo "planning-06: RESULT outside, the front action: ${{ steps.front.outcome }}, front-result: ${{ steps.front.outputs.front-result }}, inner-result: ${{ steps.front.outputs.inner-result }}"
+
+  front-remote:
+    name: "7 front-remote: a local action that names its inner action by its repository"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the private repository with the token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .planning-06-private
+          persist-credentials: false
+      - name: The front action that names the inner action by its repository
+        id: front
+        continue-on-error: true
+        uses: ./.planning-06-private/planning-06/front-remote
+      - name: What happened
+        run: |
+          echo "planning-06: RESULT front-remote: ${{ steps.front.outcome }}, inner-result: ${{ steps.front.outputs.inner-result }}"
+
+  second-repository:
+    name: "9 second-repository: a second private repository"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the private repository with the token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.P06_PRIVATE_REPOSITORY }}
+          ref: ${{ env.P06_PRIVATE_REF }}
+          token: ${{ github.token }}
+          path: .planning-06-private
+          persist-credentials: false
+      - name: The workflow fetches the second private repository with the same token
+        id: second-fetch
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hastewell-test/company-workflow-blocks
+          ref: planning/06-token-way
+          token: ${{ github.token }}
+          path: .planning-06-second-by-workflow
+          persist-credentials: false
+      - name: The workflow uses an action of the second private repository
+        id: second-use
+        if: steps.second-fetch.outcome == 'success'
+        continue-on-error: true
+        uses: ./.planning-06-second-by-workflow/planning-06/second-repository/shared-block
+      - name: The action fetches the second private repository itself
+        id: fetching
+        continue-on-error: true
+        uses: ./.planning-06-private/planning-06/front-fetching
+        with:
+          token: ${{ github.token }}
+          second-repository: hastewell-test/company-workflow-blocks
+          second-ref: planning/06-token-way
+      - name: What happened
+        run: |
+          echo "planning-06: RESULT second repository, fetched by the workflow: ${{ steps.second-fetch.outcome }}, its action used: ${{ steps.second-use.outcome }}"
+          echo "planning-06: RESULT second repository, fetched by the action itself: ${{ steps.fetching.outcome }}, second-result: ${{ steps.fetching.outputs.second-result }}"

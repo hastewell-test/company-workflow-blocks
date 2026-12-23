@@ -1,0 +1,47 @@
+name: "planning-06 front-outside P06-MARK-ACTION-NAME"
+description: "Test action of planning piece 06: the action that a workflow uses. P06-MARK-ACTION-DESCRIPTION"
+inputs:
+  greeting:
+    description: "A text from the workflow. P06-MARK-INPUT-DESCRIPTION"
+    required: false
+    default: "P06-MARK-INPUT-DEFAULT"
+outputs:
+  front-result:
+    description: "ok when the script of the front action ran."
+    value: ${{ steps.script.outputs.front-result }}
+  inner-result:
+    description: "ok when the inner action ran."
+    value: ${{ steps.inner.outputs.inner-result }}
+runs:
+  using: composite
+  steps:
+    - name: "An inline step P06-MARK-STEP-NAME"
+      shell: bash
+      env:
+        P06_STEP_ENV: "P06-MARK-STEP-ENV"
+      run: |
+        # P06-MARK-INLINE-COMMENT
+        echo "planning-06: the inline step of the front action runs. P06-MARK-INLINE-ECHO"
+        case "$GITHUB_ACTION_PATH" in
+          "$GITHUB_WORKSPACE"/*) echo "planning-06: RESULT action-folder: inside the working folder" ;;
+          *) echo "planning-06: RESULT action-folder: outside the working folder" ;;
+        esac
+    - name: "The script of the front action"
+      id: script
+      shell: bash
+      env:
+        GREETING: ${{ inputs.greeting }}
+      run: bash "$GITHUB_ACTION_PATH/../front/scripts/front.sh"
+    - name: "The inner action"
+      id: inner
+      uses: ./../planning-06-outside/planning-06/inner
+      with:
+        note: "P06-MARK-INNER-INPUT"
+    - name: "A public action inside the local action"
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        script: core.info('planning-06: RESULT public-action-inside: ok')
+    - name: "After the inner action"
+      shell: bash
+      run: |
+        test -f "$GITHUB_ACTION_PATH/action.yml" && echo "planning-06: RESULT action-path-after-inner: still the folder of the front action"

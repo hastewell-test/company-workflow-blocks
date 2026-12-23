@@ -1,0 +1,20 @@
+name: "planning-06 inner"
+description: "Test action of planning piece 06: a building block that another action uses. P06-MARK-INNER-DESCRIPTION"
+inputs:
+  note:
+    description: "A text from the caller."
+    required: false
+    default: "P06-MARK-INNER-INPUT-DEFAULT"
+outputs:
+  inner-result:
+    description: "ok when the script of the inner action ran."
+    value: ${{ steps.script.outputs.inner-result }}
+runs:
+  using: composite
+  steps:
+    - name: "The script of the inner action"
+      id: script
+      shell: bash
+      env:
+        NOTE: ${{ inputs.note }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/inner.sh"
