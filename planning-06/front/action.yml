@@ -22,7 +22,7 @@ runs:
       run: |
         # P06-MARK-INLINE-COMMENT
         echo "planning-06: the inline step of the front action runs. P06-MARK-INLINE-ECHO"
-        case "$GITHUB_ACTION_PATH" in
+        case "$(realpath "$GITHUB_ACTION_PATH")" in
           "$GITHUB_WORKSPACE"/*) echo "planning-06: RESULT action-folder: inside the working folder" ;;
           *) echo "planning-06: RESULT action-folder: outside the working folder" ;;
         esac
