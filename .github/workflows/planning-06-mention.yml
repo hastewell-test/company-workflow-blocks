@@ -1,0 +1,51 @@
+# Test workflow of planning piece 06: the token way under the events of a mention.
+# It holds nothing real. It is removed from the default branch when the test is done.
+name: planning-06 token way on a mention
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  mention:
+    name: "fetch with the token and use the local action, on a mention"
+    # Only the account of the test starts the job, and only with the word of the test.
+    if: >-
+      github.actor == 'sasuntolayan' &&
+      contains(github.event.comment.body || github.event.issue.body || '', 'planning-06-mention')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: The event
+        env:
+          P06_TOKEN: ${{ secrets.PLANNING_06_READ_TOKEN }}
+        run: |
+          if test -n "$P06_TOKEN"; then echo "planning-06: RESULT secret-present: yes"; else echo "planning-06: RESULT secret-present: no"; fi
+          echo "planning-06: RESULT event: $GITHUB_EVENT_NAME, action: ${{ github.event.action }}, ref: $GITHUB_REF, commit: $GITHUB_SHA"
+          echo "planning-06: RESULT repository: $GITHUB_REPOSITORY, visibility: ${{ github.event.repository.visibility }}, on a pull request: ${{ github.event.issue.pull_request != null }}"
+      - name: Fetch the repository of the workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the private repository with the token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hastewell-test/investigation-private-marketplace
+          ref: planning/06-token-way
+          token: ${{ secrets.PLANNING_06_READ_TOKEN }}
+          path: .planning-06-private
+          persist-credentials: false
+      - name: Use the action from the local folder
+        id: front
+        uses: ./.planning-06-private/planning-06/front
+        with:
+          greeting: "hello from the mention"
+      - name: What came back
+        run: |
+          echo "planning-06: RESULT front-result: ${{ steps.front.outputs.front-result }}"
+          echo "planning-06: RESULT inner-result: ${{ steps.front.outputs.inner-result }}"
